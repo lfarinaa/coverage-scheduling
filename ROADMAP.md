@@ -2,13 +2,15 @@
 
 - [x] Synthetic GW map generator (compact, banana, ring) with a target 90% area.
 - [x] tilepy-like greedy baseline, slew model, four orderings, open-path TSP solvers with an exact check.
-- [ ] Check typical fields of view for CTA (LST, MST, SST) and Athena (X-IFU, WFI) against the papers and the tilepy configuration.
-- [ ] Replicate a published tilepy result for CTA (tile count and covered probability for a given map), with the same constraints
+- [x] LST field of view from the tilepy configuration (2.5 deg radius, 20 min tiles, 4 runs). Athena X-IFU (5 arcmin) and WFI (40 x 40 arcmin) still to verify against the NewAthena papers.
+- [ ] Replicate tilepy for the LST: run tilepy itself (separate environment `.venv`, installed) on a synthetic map and compare with `tilepyPlan`. Then a published result for CTA (tile count and covered probability for a given map), with the same constraints
       (zenith, darkness) or a documented simplification.
+- [x] Executable notebook `v0/slewAwareTiling.ipynb` (built by `tools/buildNotebook.py`).
 - [ ] Show how much the TSP order gains over greedy order and over a snake raster, as a function of field of view, tile count and the
       ratio of slew to exposure time. Cumulative probability against time, not just the total.
-- [ ] Orienteering selection: choose the tiles knowing the slews (greedy by gain per unit time, then local search that swaps tiles), so that
-      the tile set differs from tilepy's.
+- [x] Orienteering selection, first version: gain per second from the current position, TSP reorder, refill (`slewAwarePlan`).
+- [ ] Orienteering selection, better: local search that swaps tiles, and check against an exact or CP-SAT solution on small cases (ortools is in `.venv`).
+- [ ] Time budget of `slewAwarePlan` at 100+ tiles is seconds (iterated search dominates), against the 1 s goal: profile, cut iterations, port the loops.
 - [ ] Athena: small field of view, space telescope (no night, but Earth and Sun constraints and a slew model), compare with the raster scan
       of the Athena white papers (to find).
 - [ ] Revisits: a merger that predates the radiation by months to a year, a time-dependent probability map (the localisation grows with

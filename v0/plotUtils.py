@@ -1,0 +1,40 @@
+"""Plot helpers for the notebooks: a flat lon-lat view of a HEALPix map with tiles and tours. Naming: camelCase, angles in degrees."""
+import healpy as hp
+import numpy as np
+
+
+def toLonLat(vectors):
+    vectors = np.atleast_2d(vectors)
+    return np.degrees(np.arctan2(vectors[:, 1], vectors[:, 0])) % 360.0, np.degrees(np.arcsin(np.clip(vectors[:, 2], -1, 1)))
+
+
+def drawMap(axis, probability, extent=None, resolution=400, cmap="viridis"):
+    """Probability density (per deg^2) on a lon-lat image. extent = (lonMin, lonMax, latMin, latMax); the default is the full sky."""
+    lonMin, lonMax, latMin, latMax = extent or (0.0, 360.0, -90.0, 90.0)
+    lon, lat = np.meshgrid(np.linspace(lonMin, lonMax, resolution), np.linspace(latMax, latMin, resolution))
+    nside = hp.npix2nside(probability.size)
+    image = probability[hp.ang2pix(nside, np.radians(90.0 - lat), np.radians(lon % 360.0))] * probability.size / (4 * 180.0**2 / np.pi)
+    axis.imshow(image, extent=(lonMin, lonMax, latMin, latMax), cmap=cmap, aspect="auto")
+    axis.set_xlabel("RA (deg)")
+    axis.set_ylabel("Dec (deg)")
+
+
+def drawTour(axis, centers, fieldOfViewRadius, color="w", label=None, circles=True):
+    """Tiles as circles (flat approximation, drawn with the cos(dec) stretch) and the visiting path as a line."""
+    lon, lat = toLonLat(centers)
+    axis.plot(lon, lat, "-", color=color, lw=0.8, label=label)
+    axis.plot(lon[0], lat[0], "o", color="r", ms=5)
+    if circles:
+        angle = np.linspace(0, 2 * np.pi, 50)
+        for x, y in zip(lon, lat):
+            axis.plot(x + fieldOfViewRadius * np.cos(angle) / max(np.cos(np.radians(y)), 0.05), y + fieldOfViewRadius * np.sin(angle),
+                      color=color, lw=0.3, alpha=0.6)
+
+
+def extentOf(probability, margin=5.0, credibility=0.99):
+    """Lon-lat box around the pixels that hold the given probability. Only for maps that do not cross RA = 0."""
+    nside = hp.npix2nside(probability.size)
+    order = np.argsort(probability)[::-1]
+    keep = order[:np.searchsorted(np.cumsum(probability[order]), credibility) + 1]
+    lon, lat = toLonLat(np.stack(hp.pix2vec(nside, keep), axis=1))
+    return lon.min() - margin, lon.max() + margin, max(lat.min() - margin, -90.0), min(lat.max() + margin, 90.0)

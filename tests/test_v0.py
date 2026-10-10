@@ -33,10 +33,42 @@ def test_tspKeepsStartAndVisitsAll():
 
 def test_orderingsCoverTheSameProbability():
     probability = su.exampleSkymap("banana", nside=64)
-    _, _, result = tl.compareOrderings(probability, 3.0, 10, slewRate=1.0, settleTime=5.0, exposure=60.0, candidateNside=16)
-    totals = [cumulative[-1] for _, _, cumulative in result.values()]
+    telescope = tl.Telescope(3.0, 60.0, 1.0, 0.1, 5.0)
+    centers, _ = tl.greedyTiles(probability, 3.0, 10, candidateNside=16)
+    result = tl.orderingsOfASet(probability, centers, telescope)
+    totals = [added.sum() for _, _, added in result.values()]
     assert np.allclose(totals, totals[0])
-    assert result["TSP (2-opt + Or-opt)"][1][-1] <= result["greedy (tilepy)"][1][-1] + 1e-9
+    assert result["TSP"][1][-1] <= result["greedy order (tilepy)"][1][-1] + 1e-9
+
+
+def test_slewTimeIsZeroWithoutMoveAndMonotonic():
+    separations = np.array([0.0, 0.1, 1.0, 10.0])
+    times = tl.slewTime(separations, 1.0, 0.1, 5.0, 0.5)
+    assert times[0] == 0.0 and np.all(np.diff(times) > 0)
+
+
+def test_budgetPlansRespectTheBudgetAndAwareIsNotWorse():
+    probability = su.exampleSkymap("banana", nside=64)
+    telescope = tl.Telescope(1.0, 60.0, 1.0, 0.1, 10.0, 0.5)
+    budget = 1800.0
+    tilepy = tl.tilepyPlan(probability, telescope, budget, candidateNside=32)
+    aware = tl.slewAwarePlan(probability, telescope, budget, candidateNside=32)
+    assert tilepy[1][-1] <= budget and aware[1][-1] <= budget
+    assert aware[2].sum() >= tilepy[2].sum()
+
+
+def test_figureOfMeritBudgetAndWeight():
+    times, added = np.array([10.0, 20.0, 30.0]), np.array([0.1, 0.2, 0.3])
+    assert abs(tl.figureOfMerit(times, added, 25.0) - 0.3) < 1e-12
+    assert abs(tl.figureOfMerit(times, added, 25.0, lambda t: 0.5 + 0 * t) - 0.15) < 1e-12
+
+
+def test_iteratedSearchNearExact():
+    rng = np.random.default_rng(3)
+    for _ in range(10):
+        points = rng.random((13, 2))
+        distance = np.linalg.norm(points[:, None] - points[None], axis=2)
+        assert tsp.pathLength(distance, tsp.solve(distance, 100)) <= 1.02 * tsp.pathLength(distance, tsp.exact(distance))
 
 
 if __name__ == "__main__":

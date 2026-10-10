@@ -1,7 +1,7 @@
 """Small travelling-salesman solvers for open paths with a fixed start: the order in which a telescope visits its tiles.
 
 About 30 points are typical, so these are the simple methods that are easy to explain and fast on one core: nearest neighbour,
-2-opt and Or-opt local search (Croes 1958; Or 1976), and exact Held-Karp dynamic programming up to 15 points as a reference.
+2-opt and Or-opt local search (Croes 1958; Or 1976), iterated local search on top of them (Lourenco et al. 2003), and exact Held-Karp dynamic programming up to 15 points as a reference.
 The path starts at point 0 and ends anywhere (an open path, not a cycle: the telescope does not need to come back).
 Everything takes a symmetric distance (slew time) matrix. Numba compiles the loops, so a call costs microseconds to milliseconds.
 
@@ -59,7 +59,10 @@ def twoOpt(distance, order):
 
 @njit(cache=True)
 def orOpt(distance, order):
-    """Move segments of 1 to 3 points elsewhere in the path while that shortens it. The first point stays fixed."""
+    """Move segments of 1 to 3 points (either way round) elsewhere in the path while that shortens it. The first point stays fixed.
+
+    Each move is judged by the change of the few edges it touches, so a pass costs O(n^2) per segment length.
+    """
     order = order.copy()
     count = len(order)
     improved = True
@@ -67,35 +70,78 @@ def orOpt(distance, order):
         improved = False
         for segment in range(1, 4):
             for i in range(1, count - segment + 1):
-                current = pathLength(distance, order)
-                moving = order[i:i + segment].copy()
-                rest = np.concatenate((order[:i], order[i + segment:]))
-                for position in range(1, len(rest) + 1):
+                first, last = order[i], order[i + segment - 1]
+                before = order[i - 1]
+                hasNext = i + segment < count
+                removal = distance[before, first]
+                if hasNext:
+                    removal += distance[last, order[i + segment]] - distance[before, order[i + segment]]
+                bestChange, bestPosition, bestFlip = -1e-12, -1, 0
+                # Candidate insertion after rest[position - 1], where rest is the path without the segment.
+                restLength = count - segment
+                for position in range(1, restLength + 1):
+                    left = order[position - 1] if position <= i else order[position - 1 + segment]
+                    if left == before and position == i:
+                        continue   # the original place
+                    hasRight = position < restLength
+                    right = -1
+                    if hasRight:
+                        right = order[position] if position < i else order[position + segment]
                     for flip in range(2):
-                        piece = moving[::-1] if flip else moving
-                        candidate = np.concatenate((rest[:position], piece, rest[position:]))
-                        if pathLength(distance, candidate) < current - 1e-12:
-                            order = candidate
-                            current = pathLength(distance, order)
-                            improved = True
-                            break
-                    if improved:
-                        break
-                if improved:
-                    break
-            if improved:
-                break
+                        x, y = (last, first) if flip else (first, last)
+                        insertion = distance[left, x]
+                        if hasRight:
+                            insertion += distance[y, right] - distance[left, right]
+                        change = insertion - removal
+                        if change < bestChange:
+                            bestChange, bestPosition, bestFlip = change, position, flip
+                if bestPosition >= 0:
+                    moving = order[i:i + segment].copy()
+                    if bestFlip:
+                        moving = moving[::-1].copy()
+                    rest = np.concatenate((order[:i], order[i + segment:]))
+                    order = np.concatenate((rest[:bestPosition], moving, rest[bestPosition:]))
+                    improved = True
     return order
 
 
-def solve(distance):
-    """Nearest neighbour, then 2-opt and Or-opt until neither helps."""
-    order = nearestNeighbour(distance)
+@njit(cache=True)
+def localSearch(distance, order):
+    """2-opt and Or-opt until neither helps."""
     while True:
         before = pathLength(distance, order)
         order = orOpt(distance, twoOpt(distance, order))
         if pathLength(distance, order) > before - 1e-12:
             return order
+
+
+@njit(cache=True)
+def _iterate(distance, order, iterations, seed):
+    """Iterated local search. The perturbation is a random segment exchange (double bridge on an open path): A B C D -> A C B D, A holding the start."""
+    np.random.seed(seed)
+    best = order
+    bestLength = pathLength(distance, best)
+    current, currentLength = best, bestLength
+    count = len(order)
+    for _ in range(iterations):
+        cuts = np.sort(np.random.choice(np.arange(1, count), 3, replace=False))
+        trial = np.concatenate((current[:cuts[0]], current[cuts[1]:cuts[2]], current[cuts[0]:cuts[1]], current[cuts[2]:]))
+        trial = localSearch(distance, trial)
+        trialLength = pathLength(distance, trial)
+        if trialLength < currentLength - 1e-12:
+            current, currentLength = trial, trialLength
+            if trialLength < bestLength - 1e-12:
+                best, bestLength = trial, trialLength
+    return best
+
+
+def solve(distance, iterations=0, seed=0):
+    """Nearest neighbour, then 2-opt and Or-opt (iterations = 0), or iterated local search with that many random restarts of the
+    middle of the path (accept only improvements). For about 30 points a few hundred iterations are enough and cost a few ms."""
+    order = localSearch(distance, nearestNeighbour(distance))
+    if iterations > 0 and len(order) > 4:
+        order = _iterate(distance, order, iterations, seed)
+    return order
 
 
 def exact(distance):

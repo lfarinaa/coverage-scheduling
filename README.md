@@ -19,8 +19,10 @@ About 30 tiles are typical, so simple solvers (nearest neighbour, 2-opt, Or-opt)
 | | |
 |---|---|
 | [`v0/skymapUtils.py`](v0/skymapUtils.py) | Synthetic GW maps (product of rings: compact, banana, ring) at a chosen 90% area |
-| [`v0/tilingUtils.py`](v0/tilingUtils.py) | tilepy-like greedy tile selection, slew model, orderings (greedy, nearest neighbour, TSP, snake raster) |
-| [`v0/tspUtils.py`](v0/tspUtils.py) | Open-path TSP solvers (numba) and an exact Held-Karp reference |
+| [`v0/tilingUtils.py`](v0/tilingUtils.py) | tilepy-like greedy selection, slew model (trapezoid + settle), orderings, slew-aware selection under a time budget, figure of merit |
+| [`v0/tspUtils.py`](v0/tspUtils.py) | Open-path TSP: nearest neighbour, 2-opt, Or-opt, iterated local search (numba), exact Held-Karp reference |
+| [`v0/slewAwareTiling.ipynb`](v0/slewAwareTiling.ipynb) | Executable notebook with the results so far (source in `tools/buildNotebook.py`) |
+| [`v0/plotUtils.py`](v0/plotUtils.py) | Plot helpers |
 | [`tests/test_v0.py`](tests/test_v0.py) | Regression tests |
 | [`FINDINGS.md`](FINDINGS.md) | Running log of results and artifacts |
 | [`PARAMETERS.md`](PARAMETERS.md) | Every input, its meaning, source and open decisions |
@@ -31,6 +33,8 @@ About 30 tiles are typical, so simple solvers (nearest neighbour, 2-opt, Or-opt)
 ```bash
 conda activate astro
 python tests/test_v0.py
+jupyter nbconvert --to notebook --execute --inplace v0/slewAwareTiling.ipynb   # about 70 s
+# tilepy itself lives in a separate environment (.venv, git-ignored): its pins would downgrade scipy and matplotlib in astro
 ```
 
 Conventions are those of AutoDetOpt: every number carries a source or the word "Placeholder", camelCase names without unit suffixes,

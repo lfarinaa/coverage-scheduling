@@ -5,16 +5,19 @@ Every number in the code is a placeholder until a source is listed here. Bibliog
 
 | Input | Value now | Stands for | Source / status |
 |---|---|---|---|
-| CTA field of view | 2.0 deg radius in tests | Circular tile used by tilepy (`obspar.FOV` is the radius of the disc) | **To check** in the tilepy CTA configuration and the CTAO papers: LST, MST and SST differ (about 4.5, 8 and 10 deg diameter, from memory) |
+| LST field of view | 2.5 deg radius | Circular tile of tilepy (`FOV`) | tilepy `examples/config/FollowupParameters_LST.ini` (copy in `references/tilepy/`), same file: tile `duration` 20 min, `maxRuns` 4, `maxZenith` 70 deg. The LST is the CTA case to verify first. MST and SST are not needed for now |
 | Athena X-IFU field of view | not used yet | 5 arcmin equivalent diameter | [athenaFov] search snippet, to verify |
 | Athena WFI field of view | not used yet | 40 x 40 arcmin | [athenaFov] search snippet, to verify |
-| `slewRate`, `settleTime` | 1 deg/s, 5 s in tests | Telescope slew model | **Placeholder.** CTA LST slews 180 deg in about 20 s (from memory). Athena values to find |
-| `exposure` | 60 s in tests | Time per tile | **Placeholder** |
+| `maxRate`, `acceleration` | LST-like 4 deg/s, 1 deg/s^2; small-FoV demo 1 deg/s, 0.1 deg/s^2 | Trapezoidal slew profile | **Placeholder.** Real LST and Athena values to find |
+| `settleTime`, `settlePerDegree` | 10 s, 0 (LST-like); 10 s, 0.5 s/deg (demo) | Time for vibration to damp before the pointing is good enough, growing with the slew | **Placeholder.** The user expects it to be small but real; the notebook scans it (section 4) |
+| `exposure` | 1200 s (LST, tilepy `duration`); 60 s (demo) | Time per tile | LST: tilepy config. Demo: Placeholder |
 | Example map areas | 50, 1000, 5000 deg^2 (90%) | Compact, banana, ring events | Placeholder shapes, sizes typical of LVK ([singer2014lvk], to verify) |
 | Tile candidates | HEALPix nside 32 centres (1.8 deg spacing) | Where a tile may be centred | Placeholder, tilepy uses its own reduced nside |
 
 ## Open decisions
 
-- **Figure of merit.** Covered probability of the sky map is the first one. Candidates: detection probability (coverage times the chance
+- **Athena X-IFU is the case of most interest** (science and size). Its 5 arcmin tile is about 0.0136 deg^2, so a 50 deg^2 map is thousands of tiles: it needs a map of order 1 deg^2 or a galaxy-targeted list. To decide with the user.
+
+- **Figure of merit.** Decided 2026-10-10: covered probability within a time budget, with room for extension (`figureOfMerit(times, added, budget, timeWeight)`). Others to add: Candidates: detection probability (coverage times the chance
   that the source is visible, depends on distance and the flux decay), coverage with revisits, time to reach a given coverage.
 - **Tile set or order.** v0 keeps tilepy's tile set and optimises only the order. The real gain needs the selection to know about slews.

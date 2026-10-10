@@ -84,7 +84,7 @@ def exampleSkymap(kind, nside=128, area=None):
                  dict(axisLongitude=200.0, axisLatitude=40.0, ringAngle=70.0, ringWidth=1.0)]
         defaultArea = 50.0
     elif kind == "banana":
-        rings = [dict(axisLongitude=30.0, axisLatitude=20.0, ringAngle=60.0, ringWidth=1.0, azimuthCenter=40.0, azimuthConcentration=1.5)]
+        rings = [dict(axisLongitude=180.0, axisLatitude=0.0, ringAngle=55.0, ringWidth=1.0, azimuthCenter=60.0, azimuthConcentration=4.0)]
         defaultArea = 1000.0
     elif kind == "ring":
         rings = [dict(axisLongitude=30.0, axisLatitude=20.0, ringAngle=75.0, ringWidth=1.0, azimuthConcentration=0.3)]

@@ -11,6 +11,8 @@ selection order (tilepy), nearest neighbour, the 2-opt + Or-opt tour of tspUtils
 
 Units: angles in degrees, times in s, probabilities per pixel summing to 1. Naming: camelCase everywhere, no unit suffixes.
 """
+from dataclasses import dataclass
+
 import healpy as hp
 import numpy as np
 
@@ -26,27 +28,49 @@ def discPixels(nside, vector, radius):
     return hp.query_disc(nside, vector, np.radians(radius))
 
 
+class TileProblem:
+    """Candidate tiles of one sky map: the unit vectors of the centres, the map pixels each disc covers, and the probability still uncovered.
+
+    The candidates are the pixels of candidateNside whose disc holds at least minimumProbability. Gains are kept up to date only for the
+    candidates whose disc overlaps the one just taken, so a selection step costs a few discs, not the whole grid.
+    """
+
+    def __init__(self, probability, fieldOfViewRadius, candidateNside=32, minimumProbability=0.0):
+        self.nside = hp.npix2nside(probability.size)
+        self.fieldOfViewRadius = fieldOfViewRadius
+        self.remaining = probability.copy()
+        centers = candidateCenters(candidateNside)
+        discs = [discPixels(self.nside, vector, fieldOfViewRadius) for vector in centers]
+        gains = np.array([probability[d].sum() for d in discs])
+        alive = np.where(gains > minimumProbability)[0]
+        self.centers = centers[alive]
+        self.discs = [discs[i] for i in alive]
+        self.gains = gains[alive]
+        self.overlapCosine = np.cos(np.radians(min(2.0 * fieldOfViewRadius, 180.0)))
+
+    def take(self, index):
+        """Mark tile index as observed. Returns the probability it added."""
+        added = float(self.remaining[self.discs[index]].sum())
+        self.remaining[self.discs[index]] = 0.0
+        touched = np.where(self.centers @ self.centers[index] > self.overlapCosine)[0]
+        for other in touched:
+            self.gains[other] = self.remaining[self.discs[other]].sum()
+        return added
+
+
 def greedyTiles(probability, fieldOfViewRadius, count, candidateNside=32, minimumProbability=0.0):
     """tilepy-like greedy selection. Returns the centres (unit vectors) in selection order and the probability each one added.
 
     probability lives on its own HEALPix grid. The candidates are the pixels of candidateNside whose disc holds probability.
     """
-    nside = hp.npix2nside(probability.size)
-    remaining = probability.copy()
-    centers = candidateCenters(candidateNside)
-    discs = [discPixels(nside, vector, fieldOfViewRadius) for vector in centers]
-    # Restrict to candidates that can matter: those whose disc holds at least some probability at the start.
-    value = np.array([remaining[d].sum() for d in discs])
-    alive = np.where(value > minimumProbability)[0]
+    problem = TileProblem(probability, fieldOfViewRadius, candidateNside, minimumProbability)
     chosen, added = [], []
     for _ in range(count):
-        gains = np.array([remaining[discs[i]].sum() for i in alive])
-        if gains.size == 0 or gains.max() <= minimumProbability:
+        if problem.gains.size == 0 or problem.gains.max() <= minimumProbability:
             break
-        best = alive[int(np.argmax(gains))]
-        chosen.append(centers[best])
-        added.append(float(remaining[discs[best]].sum()))
-        remaining[discs[best]] = 0.0
+        best = int(np.argmax(problem.gains))
+        chosen.append(problem.centers[best])
+        added.append(problem.take(best))
     return np.array(chosen), np.array(added)
 
 
@@ -55,12 +79,18 @@ def separationMatrix(centers):
     return np.degrees(np.arccos(np.clip(centers @ centers.T, -1.0, 1.0)))
 
 
-def slewTime(separation, slewRate, settleTime):
-    """Time to move by a given separation: settle time plus constant rate (no acceleration phase). Zero for no move.
+def slewTime(separation, maxRate, acceleration, settleTime, settlePerDegree=0.0):
+    """Time to move by a given separation in degrees, then be still enough to point: zero for no move.
 
-    Placeholders to be replaced per mission: slewRate in deg/s and settleTime in s.
+    The move is a trapezoid in speed (accelerate at acceleration, cruise at maxRate, brake), followed by a settling time that grows
+    with the size of the move, settleTime + settlePerDegree * separation, because the vibration excited by a large slew takes longer
+    to die away. All four values are mission-dependent placeholders (deg/s, deg/s^2, s, s/deg); see PARAMETERS.md.
     """
-    return np.where(separation > 0.0, settleTime + separation / slewRate, 0.0)
+    separation = np.asarray(separation, dtype=float)
+    rampDistance = maxRate**2 / acceleration
+    moving = np.where(separation >= rampDistance, separation / maxRate + maxRate / acceleration,
+                      2.0 * np.sqrt(separation / acceleration))
+    return np.where(separation > 0.0, moving + settleTime + settlePerDegree * separation, 0.0)
 
 
 def snakeOrder(centers, bandHeight):
@@ -77,14 +107,18 @@ def snakeOrder(centers, bandHeight):
     return np.array(order)
 
 
-def cumulativeCoverage(added, order, slewMatrix, exposure):
-    """Time at the end of each exposure and the probability covered so far, for tiles visited in the given order.
+@dataclass
+class Telescope:
+    """Pointing model of one instrument. All values are placeholders until the mission papers are read (PARAMETERS.md)."""
+    fieldOfViewRadius: float      # deg. Radius of the circular tile (tilepy's FOV).
+    exposure: float               # s per tile.
+    maxRate: float                # deg/s, cruise speed of a slew.
+    acceleration: float           # deg/s^2.
+    settleTime: float             # s of vibration damping after any move.
+    settlePerDegree: float = 0.0  # s added per degree of slew.
 
-    added[i] is the probability tile i adds when the tiles are taken in the greedy order, so it is only exact for that selection
-    (overlaps are handled by the greedy order). For another order of the same set the overlap is attributed by the new order, see coverageInOrder.
-    """
-    times = np.cumsum([exposure + (slewMatrix[order[i - 1], order[i]] if i else 0.0) for i in range(len(order))])
-    return times, np.cumsum(added[order])
+    def slew(self, separation):
+        return slewTime(separation, self.maxRate, self.acceleration, self.settleTime, self.settlePerDegree)
 
 
 def coverageInOrder(probability, centers, fieldOfViewRadius, order):
@@ -99,20 +133,86 @@ def coverageInOrder(probability, centers, fieldOfViewRadius, order):
     return np.array(added)
 
 
-def compareOrderings(probability, fieldOfViewRadius, count, slewRate, settleTime, exposure, candidateNside=32):
-    """Same tile set, four visiting orders. Returns a dictionary of name -> (order, times, cumulative probability)."""
-    centers, _ = greedyTiles(probability, fieldOfViewRadius, count, candidateNside)
-    separation = separationMatrix(centers)
-    slew = slewTime(separation, slewRate, settleTime)
-    # The telescope starts at the most probable tile (the first greedy one, index 0), as the goal statement suggests.
-    orders = {"greedy (tilepy)": np.arange(len(centers)),
+def timeline(slewMatrix, order, exposure):
+    """Time at the end of each exposure when the tiles are visited in the given order, starting at the first tile at time 0 + exposure."""
+    return np.cumsum([exposure + (slewMatrix[order[i - 1], order[i]] if i else 0.0) for i in range(len(order))])
+
+
+def figureOfMerit(times, added, budget, timeWeight=None):
+    """Probability covered by the end of the time budget. The default is the plain covered probability.
+
+    timeWeight, if given, is a function of the time at the end of each exposure that returns a weight between 0 and 1, so that
+    probability gathered later counts less (for example the fading of a transient: lambda t: np.exp(-t / decayTime)).
+    This is the hook for other figures of merit: they all start from the same (times, added) pair.
+    """
+    keep = times <= budget
+    weights = np.ones(keep.sum()) if timeWeight is None else timeWeight(times[keep])
+    return float(np.sum(added[keep] * weights))
+
+
+def orderingsOfASet(probability, centers, telescope, solverIterations=100):
+    """Same tile set (the first one is the start), four visiting orders. Returns name -> (order, times, added)."""
+    slew = telescope.slew(separationMatrix(centers))
+    orders = {"greedy order (tilepy)": np.arange(len(centers)),
               "nearest neighbour": tspUtils.nearestNeighbour(slew),
-              "TSP (2-opt + Or-opt)": tspUtils.solve(slew)}
-    snake = snakeOrder(centers, 1.5 * fieldOfViewRadius)
-    orders["snake raster"] = snake
+              "TSP": tspUtils.solve(slew, solverIterations),
+              "snake raster": snakeOrder(centers, 1.5 * telescope.fieldOfViewRadius)}
     result = {}
     for name, order in orders.items():
-        added = coverageInOrder(probability, centers, fieldOfViewRadius, order)
-        times = np.cumsum([exposure + (slew[order[i - 1], order[i]] if i else 0.0) for i in range(len(order))])
-        result[name] = (order, times, np.cumsum(added))
-    return centers, slew, result
+        result[name] = (order, timeline(slew, order, telescope.exposure),
+                        coverageInOrder(probability, centers, telescope.fieldOfViewRadius, order))
+    return result
+
+
+def tilepyPlan(probability, telescope, budget, candidateNside=32):
+    """tilepy's selection run for as long as the time budget allows: greedy order, each tile paid with its slew from the previous one."""
+    problem = TileProblem(probability, telescope.fieldOfViewRadius, candidateNside)
+    chosen, elapsed = [], 0.0
+    while problem.gains.size and problem.gains.max() > 0.0:
+        best = int(np.argmax(problem.gains))
+        cost = telescope.exposure
+        if chosen:
+            cost += telescope.slew(np.degrees(np.arccos(np.clip(problem.centers[best] @ chosen[-1], -1.0, 1.0))))
+        if elapsed + cost > budget:
+            break
+        elapsed += cost
+        chosen.append(problem.centers[best])
+        problem.take(best)
+    centers = np.array(chosen)
+    order = np.arange(len(centers))
+    slew = telescope.slew(separationMatrix(centers))
+    return centers, timeline(slew, order, telescope.exposure), coverageInOrder(probability, centers, telescope.fieldOfViewRadius, order)
+
+
+def slewAwarePlan(probability, telescope, budget, candidateNside=32, solverIterations=100, passes=4):
+    """Selection that pays for the slews: take the tile with the best gain per second from where the telescope stands, until the budget
+    is spent, then reorder the set as a TSP path (which frees time) and keep filling. Starts at the most probable tile."""
+    problem = TileProblem(probability, telescope.fieldOfViewRadius, candidateNside)
+    first = int(np.argmax(problem.gains))
+    chosen = [problem.centers[first]]
+    problem.take(first)
+    elapsed = telescope.exposure
+    for _ in range(passes):
+        current = chosen[-1]
+        while True:
+            costs = telescope.exposure + telescope.slew(np.degrees(np.arccos(np.clip(problem.centers @ current, -1.0, 1.0))))
+            ratio = np.where((elapsed + costs <= budget) & (problem.gains > 0.0), problem.gains / costs, 0.0)
+            best = int(np.argmax(ratio))
+            if ratio[best] <= 0.0:
+                break
+            elapsed += costs[best]
+            chosen.append(problem.centers[best])
+            current = problem.centers[best]
+            problem.take(best)
+        centers = np.array(chosen)
+        slew = telescope.slew(separationMatrix(centers))
+        order = tspUtils.solve(slew, solverIterations)
+        newElapsed = timeline(slew, order, telescope.exposure)[-1]
+        chosen = [centers[i] for i in order]
+        if newElapsed >= elapsed - 1e-9:
+            break
+        elapsed = newElapsed
+    centers = np.array(chosen)
+    slew = telescope.slew(separationMatrix(centers))
+    order = np.arange(len(centers))
+    return centers, timeline(slew, order, telescope.exposure), coverageInOrder(probability, centers, telescope.fieldOfViewRadius, order)
