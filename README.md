@@ -1,0 +1,37 @@
+# UberTilepy
+
+> **Status: work in progress, local only (not pushed anywhere).** A drop-in replacement for the path planning of
+> [tilepy](https://github.com/astro-transients/tilepy): given a probability sky map (gravitational-wave localisation) and a telescope
+> with a small field of view, choose the pointings **and the order of visiting them** so that the detection probability grows as fast
+> as possible. Targets: CTA first (to reproduce the published tilepy results), then Athena (small field of view, slews matter), then
+> revisits over months to a year.
+
+## The idea
+
+tilepy picks, for each observation slot, the tile that covers the most uncovered probability (greedy maximum coverage) and observes
+them in that order, with no cost for moving between tiles. That is the right thing when the slots are fixed by the night and the slew is
+small. With a small field of view and a space telescope the slew is a real cost, so the order is a travelling-salesman path from the most
+probable tile, and the selection itself becomes an orienteering problem (collect the most probability in a time budget).
+About 30 tiles are typical, so simple solvers (nearest neighbour, 2-opt, Or-opt) that run in about a millisecond are enough.
+
+## What is where
+
+| | |
+|---|---|
+| [`v0/skymapUtils.py`](v0/skymapUtils.py) | Synthetic GW maps (product of rings: compact, banana, ring) at a chosen 90% area |
+| [`v0/tilingUtils.py`](v0/tilingUtils.py) | tilepy-like greedy tile selection, slew model, orderings (greedy, nearest neighbour, TSP, snake raster) |
+| [`v0/tspUtils.py`](v0/tspUtils.py) | Open-path TSP solvers (numba) and an exact Held-Karp reference |
+| [`tests/test_v0.py`](tests/test_v0.py) | Regression tests |
+| [`FINDINGS.md`](FINDINGS.md) | Running log of results and artifacts |
+| [`PARAMETERS.md`](PARAMETERS.md) | Every input, its meaning, source and open decisions |
+| [`ROADMAP.md`](ROADMAP.md) | What is planned |
+
+## Quick start
+
+```bash
+conda activate astro
+python tests/test_v0.py
+```
+
+Conventions are those of AutoDetOpt: every number carries a source or the word "Placeholder", camelCase names without unit suffixes,
+formulas in `*Utils.py` files, a running `FINDINGS.md`.
