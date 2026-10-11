@@ -79,18 +79,14 @@ def separationMatrix(centers):
     return np.degrees(np.arccos(np.clip(centers @ centers.T, -1.0, 1.0)))
 
 
-def slewTime(separation, maxRate, acceleration, settleTime, settlePerDegree=0.0):
-    """Time to move by a given separation in degrees, then be still enough to point: zero for no move.
-
-    The move is a trapezoid in speed (accelerate at acceleration, cruise at maxRate, brake), followed by a settling time that grows
-    with the size of the move, settleTime + settlePerDegree * separation, because the vibration excited by a large slew takes longer
-    to die away. All four values are mission-dependent placeholders (deg/s, deg/s^2, s, s/deg); see PARAMETERS.md.
-    """
+def slewTime(separation, maxRate, acceleration):
+    """Time to move by a given separation in degrees: zero for no move, else a trapezoid in speed (accelerate at acceleration, cruise at
+    maxRate, brake). Both values are mission-dependent placeholders (deg/s, deg/s^2); see PARAMETERS.md."""
     separation = np.asarray(separation, dtype=float)
     rampDistance = maxRate**2 / acceleration
     moving = np.where(separation >= rampDistance, separation / maxRate + maxRate / acceleration,
                       2.0 * np.sqrt(separation / acceleration))
-    return np.where(separation > 0.0, moving + settleTime + settlePerDegree * separation, 0.0)
+    return np.where(separation > 0.0, moving, 0.0)
 
 
 def snakeOrder(centers, bandHeight):
@@ -114,11 +110,9 @@ class Telescope:
     exposure: float               # s per tile.
     maxRate: float                # deg/s, cruise speed of a slew.
     acceleration: float           # deg/s^2.
-    settleTime: float             # s of vibration damping after any move.
-    settlePerDegree: float = 0.0  # s added per degree of slew.
 
     def slew(self, separation):
-        return slewTime(separation, self.maxRate, self.acceleration, self.settleTime, self.settlePerDegree)
+        return slewTime(separation, self.maxRate, self.acceleration)
 
 
 def coverageInOrder(probability, centers, fieldOfViewRadius, order):

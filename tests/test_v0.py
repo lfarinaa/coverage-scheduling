@@ -33,7 +33,7 @@ def test_tspKeepsStartAndVisitsAll():
 
 def test_orderingsCoverTheSameProbability():
     probability = su.exampleSkymap("banana", nside=64)
-    telescope = tl.Telescope(3.0, 60.0, 1.0, 0.1, 5.0)
+    telescope = tl.Telescope(3.0, 60.0, 1.0, 0.1)
     centers, _ = tl.greedyTiles(probability, 3.0, 10, candidateNside=16)
     result = tl.orderingsOfASet(probability, centers, telescope)
     totals = [added.sum() for _, _, added in result.values()]
@@ -43,13 +43,13 @@ def test_orderingsCoverTheSameProbability():
 
 def test_slewTimeIsZeroWithoutMoveAndMonotonic():
     separations = np.array([0.0, 0.1, 1.0, 10.0])
-    times = tl.slewTime(separations, 1.0, 0.1, 5.0, 0.5)
+    times = tl.slewTime(separations, 1.0, 0.1)
     assert times[0] == 0.0 and np.all(np.diff(times) > 0)
 
 
 def test_budgetPlansRespectTheBudgetAndAwareIsNotWorse():
     probability = su.exampleSkymap("banana", nside=64)
-    telescope = tl.Telescope(1.0, 60.0, 1.0, 0.1, 10.0, 0.5)
+    telescope = tl.Telescope(1.0, 60.0, 1.0, 0.1)
     budget = 1800.0
     tilepy = tl.tilepyPlan(probability, telescope, budget, candidateNside=32)
     aware = tl.slewAwarePlan(probability, telescope, budget, candidateNside=32)

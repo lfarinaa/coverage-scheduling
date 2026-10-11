@@ -23,9 +23,9 @@ import skymapUtils as su, tilingUtils as tl, tspUtils as tsp, plotUtils as pu
 plt.rcParams.update({"figure.dpi": 110, "font.size": 9})
 
 # tilepy's LST configuration (examples/config/FollowupParameters_LST.ini): FOV = 2.5 (radius, deg), duration = 20 (min), maxRuns = 4.
-lst = tl.Telescope(fieldOfViewRadius=2.5, exposure=1200.0, maxRate=4.0, acceleration=1.0, settleTime=10.0)   # slew values: Placeholder
+lst = tl.Telescope(fieldOfViewRadius=2.5, exposure=1200.0, maxRate=4.0, acceleration=1.0)   # slew values: Placeholder
 # A small field of view where the slew matters. Placeholder: not a real instrument (the Athena X-IFU is 5 arcmin across, see ROADMAP).
-small = tl.Telescope(fieldOfViewRadius=0.5, exposure=60.0, maxRate=1.0, acceleration=0.1, settleTime=10.0, settlePerDegree=0.5)
+small = tl.Telescope(fieldOfViewRadius=0.5, exposure=60.0, maxRate=1.0, acceleration=0.1)
 """)
 md("## 1. The three example maps")
 code("""
@@ -91,22 +91,22 @@ axes[2].set_xlabel("time (min)"); axes[2].set_ylabel("covered probability"); axe
 fig.tight_layout()
 """)
 md("""
-## 4. How the gain depends on the slew cost
+## 4. How the gain depends on the slew speed
 
-The settle time is the guess that matters most (vibration after a slew limits the pointing). Banana map, 3 hour budget, small field of view.
+The slew speed and acceleration are placeholders, so the gain is scanned over them (same banana map, 3 hour budget, small field of view, acceleration scaled with the speed).
 """)
 code("""
-settleTimes = [0.0, 5.0, 10.0, 20.0, 40.0, 80.0]
+rates = [0.25, 0.5, 1.0, 2.0, 4.0]
 rows = []
-for settle in settleTimes:
-    telescope = tl.Telescope(small.fieldOfViewRadius, small.exposure, small.maxRate, small.acceleration, settle, small.settlePerDegree)
+for rate in rates:
+    telescope = tl.Telescope(small.fieldOfViewRadius, small.exposure, rate, 0.1 * rate)
     rows.append([tl.tilepyPlan(probability, telescope, budget, 64)[2].sum(), tl.slewAwarePlan(probability, telescope, budget, 64)[2].sum()])
 rows = np.array(rows)
 fig, axis = plt.subplots(figsize=(5.5, 3.2))
-axis.plot(settleTimes, rows[:, 0], "o-", label="tilepy greedy"); axis.plot(settleTimes, rows[:, 1], "o-", label="slew-aware")
-axis.set_xlabel("settle time after each slew (s)"); axis.set_ylabel("covered probability in 3 h"); axis.legend(); fig.tight_layout()
-for settle, (a, b) in zip(settleTimes, rows):
-    print(f"settle {settle:5.1f} s   tilepy {a:.3f}   slew-aware {b:.3f}   gain {100 * (b / a - 1):+5.1f} %")
+axis.plot(rates, rows[:, 0], "o-", label="tilepy greedy"); axis.plot(rates, rows[:, 1], "o-", label="slew-aware")
+axis.set_xscale("log"); axis.set_xlabel("slew speed (deg/s)"); axis.set_ylabel("covered probability in 3 h"); axis.legend(); fig.tight_layout()
+for rate, (a, b) in zip(rates, rows):
+    print(f"slew speed {rate:5.2f} deg/s   tilepy {a:.3f}   slew-aware {b:.3f}   gain {100 * (b / a - 1):+5.1f} %")
 """)
 md("## 5. The tour solver: against the exact optimum, and its cost")
 code("""
