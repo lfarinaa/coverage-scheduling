@@ -11,6 +11,7 @@
 - [x] Orienteering selection, first version: gain per second from the current position, TSP reorder, refill (`slewAwarePlan`).
 - [ ] Orienteering selection, better: local search that swaps tiles, and check against an exact or CP-SAT solution on small cases (ortools is in `.venv`).
 - [ ] Time budget of `slewAwarePlan` at 100+ tiles is seconds (iterated search dominates), against the 1 s goal: profile, cut iterations, port the loops.
+- [ ] Athena WFI first (the instrument the papers tile with): 10 deg2 maps, 0.4 deg2 square tiles, 1e4 s, slew 30 min or 4 deg/min (resolve which). Then the X-IFU on a refined region or a galaxy list.
 - [ ] Athena: small field of view, space telescope (no night, but Earth and Sun constraints and a slew model), compare with the raster scan
       of the Athena white papers (to find).
 - [ ] Revisits: a merger that predates the radiation by months to a year, a time-dependent probability map (the localisation grows with

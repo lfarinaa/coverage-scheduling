@@ -6,8 +6,11 @@ Every number in the code is a placeholder until a source is listed here. Bibliog
 | Input | Value now | Stands for | Source / status |
 |---|---|---|---|
 | LST field of view | 2.5 deg radius | Circular tile of tilepy (`FOV`) | tilepy `examples/config/FollowupParameters_LST.ini` (copy in `references/tilepy/`), same file: tile `duration` 20 min, `maxRuns` 4, `maxZenith` 70 deg. The LST is the CTA case to verify first. MST and SST are not needed for now |
-| Athena X-IFU field of view | not used yet | 5 arcmin equivalent diameter | [athenaFov] search snippet, to verify |
-| Athena WFI field of view | not used yet | 40 x 40 arcmin | [athenaFov] search snippet, to verify |
+| Athena X-IFU field of view | 5 arcmin equivalent diameter (0.0417 deg radius) | Small tile | [ronchini2022perspectives] Sect. 3.3, [carrera2021athenaMM]. Hexagonal-ish, the disc is an approximation |
+| Athena WFI field of view | 0.4 deg2 (40 x 40 arcmin, a square: the disc of tilepy is an approximation) | The tile of the GW search | [carrera2021athenaMM] Sect. 3.3.2, [ronchini2022perspectives] |
+| Athena search region | up to 10 deg2 (mosaic or raster), and sources better than 1 deg2 for direct pointing | The ROI the papers consider | Both papers: WFI mosaics of at most 10 deg2. The X-IFU is **not** used to tile a GW region: it needs about 2 arcmin and follows a counterpart found by WFI or a wide-field X-ray telescope [ronchini2022perspectives] |
+| Athena tile exposure | 1e4 s (GW BNS case), at least 23 pointings of about 9 ks for 10 deg2 (LISA case), minimum 5 ks | Per WFI tile | [ronchini2022perspectives], [carrera2021athenaMM] Sect. 4 |
+| Athena response and slew | ToO 4 h; slew between mosaic tiles 30 min dead time (BNS paper, citing an ESA document); agility 4 deg/min during the raster (LISA paper) | Overheads | The two papers disagree by a large factor on the slew cost: 30 min per tile against about 1 deg / 15 s. To resolve with the ESA document (footnote 6 of Ronchini) |
 | `maxRate`, `acceleration` | LST-like 4 deg/s, 1 deg/s^2; small-FoV demo 1 deg/s, 0.1 deg/s^2 | Trapezoidal slew profile | **Placeholder.** Real LST and Athena values to find |
 | `settleTime`, `settlePerDegree` | 10 s, 0 (LST-like); 10 s, 0.5 s/deg (demo) | Time for vibration to damp before the pointing is good enough, growing with the slew | **Placeholder.** The user expects it to be small but real; the notebook scans it (section 4) |
 | `exposure` | 1200 s (LST, tilepy `duration`); 60 s (demo) | Time per tile | LST: tilepy config. Demo: Placeholder |
