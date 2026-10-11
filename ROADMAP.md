@@ -3,7 +3,8 @@
 - [x] Synthetic GW map generator (compact, banana, ring) with a target 90% area.
 - [x] tilepy-like greedy baseline, slew model, four orderings, open-path TSP solvers with an exact check.
 - [x] LST field of view from the tilepy configuration (2.5 deg radius, 20 min tiles, 4 runs). Athena X-IFU (5 arcmin) and WFI (40 x 40 arcmin) still to verify against the NewAthena papers.
-- [ ] Replicate tilepy for the LST: run tilepy itself (separate environment `.venv`, installed) on a synthetic map and compare with `tilepyPlan`. Then a published result for CTA (tile count and covered probability for a given map), with the same constraints
+- [x] Replicate tilepy for the LST: tilepy itself run in `.venv` on the synthetic maps, v0's re-implementation agrees on every pointing (FINDINGS 5).
+- [ ] Joint tile choice for the LST (the +4 to 5% of FINDINGS 5) as a proper module with visibility per slot, tested against tilepy's output; then a published CTA result (tile count and covered probability for a given map), with the same constraints
       (zenith, darkness) or a documented simplification.
 - [x] Executable notebook `v0/slewAwareTiling.ipynb` (built by `tools/buildNotebook.py`).
 - [ ] Show how much the TSP order gains over greedy order and over a snake raster, as a function of field of view, tile count and the

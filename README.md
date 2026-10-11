@@ -23,6 +23,7 @@ About 30 tiles are typical, so simple solvers (nearest neighbour, 2-opt, Or-opt)
 | [`v0/tspUtils.py`](v0/tspUtils.py) | Open-path TSP: nearest neighbour, 2-opt, Or-opt, iterated local search (numba), exact Held-Karp reference |
 | [`v0/slewAwareTiling.ipynb`](v0/slewAwareTiling.ipynb) | Executable notebook with the results so far (source in `tools/buildNotebook.py`) |
 | [`v0/plotUtils.py`](v0/plotUtils.py) | Plot helpers |
+| [`tools/runTilepy.py`](tools/runTilepy.py), [`tools/compareTilepy.py`](tools/compareTilepy.py) | Run tilepy on a synthetic map (in `.venv`) and compare its pointings with v0's re-implementation and a joint choice |
 | [`tests/test_v0.py`](tests/test_v0.py) | Regression tests |
 | [`FINDINGS.md`](FINDINGS.md) | Running log of results and artifacts |
 | [`PARAMETERS.md`](PARAMETERS.md) | Every input, its meaning, source and open decisions |

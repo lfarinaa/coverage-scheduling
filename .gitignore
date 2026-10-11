@@ -12,3 +12,4 @@ references/text/
 
 # tilepy comparison environment (tilepy pins older numpy/scipy/matplotlib than the astro env)
 .venv/
+output/
