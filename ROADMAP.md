@@ -20,5 +20,6 @@
 - [ ] Speed: single core well below 1 s for the full plan, measured; consider a numba-free or C-portable version for on-board use.
 - [x] Check what tilepy offers beyond greedy: reordering only (nearest-neighbour-like ranking and clustering for space observatories), no TSP (FINDINGS 6).
 - [x] Run tilepy's own ranking functions on the same tiles (`tools/runTilepyRanking.py`): identical order in 11 of 12 runs.
+- [x] Compare with the genetic algorithm of mseglar's tileX on the three metrics (FINDINGS 7). Open: tileX seeded with tilepy's tiles (its intended use), larger populations, a vectorised fitness for speed.
 - [ ] Drop-in package: same inputs and outputs as tilepy's `PGWinFoV` (astropy Table of time, RA, Dec, PGW, ...), tested in a separate
       environment where tilepy is installed.
