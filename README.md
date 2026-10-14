@@ -27,6 +27,7 @@ It has no TSP, no slew-time model and no time budget; its papers list a TSP-styl
 | [`v0/tilingUtils.py`](v0/tilingUtils.py) | tilepy-like greedy selection, slew model (trapezoid in speed), orderings, slew-aware selection under a time budget, figure of merit |
 | [`v0/tspUtils.py`](v0/tspUtils.py) | Open-path TSP: nearest neighbour, 2-opt, Or-opt, iterated local search (numba), exact Held-Karp reference |
 | [`v0/slewAwareTiling.ipynb`](v0/slewAwareTiling.ipynb) | Executable notebook with the results so far (source in `tools/buildNotebook.py`) |
+| [`v0/athenaWfi.ipynb`](v0/athenaWfi.ipynb) | Athena WFI on 10 deg² maps: raster against probability order against slew-aware (source in `tools/buildAthenaNotebook.py`) |
 | [`v0/plotUtils.py`](v0/plotUtils.py) | Plot helpers |
 | [`tools/compareTileX.py`](tools/compareTileX.py) | Compare v0 with the genetic algorithm of tileX (cloned to `references/tileX`) |
 | [`tools/runTilepyRanking.py`](tools/runTilepyRanking.py) | Run tilepy's own ordering functions and compare with v0 |

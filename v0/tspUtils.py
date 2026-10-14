@@ -176,3 +176,56 @@ def exact(distance):
         subset ^= 1 << last
         last = int(previous)
     return np.array([0] + order[::-1], dtype=np.int64)
+
+
+@njit(cache=True)
+def latency(slew, weights, order, exposure):
+    """Sum over the tiles of weight * (time at the end of its exposure), tiles visited in the given order (slew is the matrix of move times, exposure per tile).
+
+    This is the objective of the minimum-latency (travelling repairman) problem. Minimising it puts the heavy tiles early; with equal weights and no exposure it is
+    different from the shortest path of the travelling salesman: a short tour can visit a heavy tile last."""
+    total, clock = 0.0, 0.0
+    for k in range(len(order)):
+        if k > 0:
+            clock += slew[order[k - 1], order[k]]
+        clock += exposure
+        total += weights[order[k]] * clock
+    return total
+
+
+@njit(cache=True)
+def latencySearch(slew, weights, order, exposure):
+    """2-opt and Or-opt moves (segments of 1 to 3, either way round) while they lower the latency. The first tile stays fixed. Each move is judged by recomputing the
+    latency, which is O(n) for tens to a few hundred tiles."""
+    order = order.copy()
+    count = len(order)
+    best = latency(slew, weights, order, exposure)
+    improved = True
+    while improved:
+        improved = False
+        for i in range(1, count - 1):
+            for j in range(i + 1, count):
+                trial = order.copy()
+                trial[i:j + 1] = order[i:j + 1][::-1]
+                value = latency(slew, weights, trial, exposure)
+                if value < best - 1e-9 * abs(best):
+                    order, best, improved = trial, value, True
+        for segment in range(1, 4):
+            for i in range(1, count - segment + 1):
+                moving = order[i:i + segment].copy()
+                rest = np.concatenate((order[:i], order[i + segment:]))
+                for position in range(1, len(rest) + 1):
+                    for flip in range(2):
+                        piece = moving[::-1] if flip else moving
+                        trial = np.concatenate((rest[:position], piece, rest[position:]))
+                        value = latency(slew, weights, trial, exposure)
+                        if value < best - 1e-9 * abs(best):
+                            order, best, improved = trial, value, True
+                            break
+                    if improved:
+                        break
+                if improved:
+                    break
+            if improved:
+                break
+    return order

@@ -79,6 +79,22 @@ def test_tilepyRankingOrders():
         assert sorted(order) == list(range(len(centers)))
 
 
+def test_latencyOrdering():
+    rng = np.random.default_rng(5)
+    points = rng.random((8, 2))
+    slew = np.linalg.norm(points[:, None] - points[None], axis=2)
+    weights = rng.random(8)
+    import itertools
+    brute = min(tsp.latency(slew, weights, np.array((0,) + p), 1.0) for p in itertools.permutations(range(1, 8)))
+    start = np.arange(8)
+    found = tsp.latencySearch(slew, weights, start, 1.0)
+    assert found[0] == 0 and tsp.latency(slew, weights, found, 1.0) <= tsp.latency(slew, weights, start, 1.0)
+    assert tsp.latency(slew, weights, found, 1.0) <= 1.05 * brute
+    # With equal moves the optimum is the order of decreasing weight (after the fixed first tile).
+    flat = np.ones((8, 8)) - np.eye(8)
+    assert list(tsp.latencySearch(flat, weights, np.arange(8), 1.0)[1:]) == list(1 + np.argsort(-weights[1:]))
+
+
 if __name__ == "__main__":
     for name, function in list(globals().items()):
         if name.startswith("test_"):

@@ -24,29 +24,47 @@ def candidateCenters(nside):
     return np.stack(hp.pix2vec(nside, np.arange(hp.nside2npix(nside))), axis=1)
 
 
-def discPixels(nside, vector, radius):
-    return hp.query_disc(nside, vector, np.radians(radius))
+def discPixels(nside, vector, radius, square=False):
+    """Pixels of a circular tile of the given radius (deg), or, with square=True, of a square tile of half side `radius` (deg) with its sides along
+    right ascension and declination (flat approximation in the tangent plane of the centre, good for tiles of a degree or less)."""
+    if not square:
+        return hp.query_disc(nside, vector, np.radians(radius))
+    pixels = hp.query_disc(nside, vector, np.radians(radius) * np.sqrt(2.0) * 1.0001)
+    east = np.cross([0.0, 0.0, 1.0], vector)
+    if np.linalg.norm(east) < 1e-12:
+        east = np.array([1.0, 0.0, 0.0])
+    east /= np.linalg.norm(east)
+    north = np.cross(vector, east)
+    points = np.stack(hp.pix2vec(nside, pixels), axis=1)
+    half = np.sin(np.radians(radius))
+    keep = (np.abs(points @ east) <= half) & (np.abs(points @ north) <= half)
+    return pixels[keep]
 
 
 class TileProblem:
-    """Candidate tiles of one sky map: the unit vectors of the centres, the map pixels each disc covers, and the probability still uncovered.
+    """Candidate tiles of one sky map: the unit vectors of the centres, the map pixels each tile covers, and the probability still uncovered.
 
-    The candidates are the pixels of candidateNside whose disc holds at least minimumProbability. Gains are kept up to date only for the
-    candidates whose disc overlaps the one just taken, so a selection step costs a few discs, not the whole grid.
+    The candidates are the pixels of candidateNside that hold probability or touch one that does (one ring of neighbours), whose tile holds at least
+    minimumProbability. Gains are kept up to date only for the candidates whose tile overlaps the one just taken, so a selection step costs a few tiles, not the whole grid.
     """
 
-    def __init__(self, probability, fieldOfViewRadius, candidateNside=32, minimumProbability=0.0):
+    def __init__(self, probability, fieldOfViewRadius, candidateNside=32, minimumProbability=0.0, square=False):
         self.nside = hp.npix2nside(probability.size)
         self.fieldOfViewRadius = fieldOfViewRadius
+        self.square = square
         self.remaining = probability.copy()
-        centers = candidateCenters(candidateNside)
-        discs = [discPixels(self.nside, vector, fieldOfViewRadius) for vector in centers]
+        reduced = hp.ud_grade(probability, candidateNside, power=-2)
+        seeds = np.where(reduced > 1e-9 * reduced.max())[0]
+        neighbours = hp.get_all_neighbours(candidateNside, seeds).ravel()
+        indices = np.unique(np.concatenate([seeds, neighbours[neighbours >= 0]]))
+        centers = np.stack(hp.pix2vec(candidateNside, indices), axis=1)
+        discs = [discPixels(self.nside, vector, fieldOfViewRadius, square) for vector in centers]
         gains = np.array([probability[d].sum() for d in discs])
         alive = np.where(gains > minimumProbability)[0]
         self.centers = centers[alive]
         self.discs = [discs[i] for i in alive]
         self.gains = gains[alive]
-        self.overlapCosine = np.cos(np.radians(min(2.0 * fieldOfViewRadius, 180.0)))
+        self.overlapCosine = np.cos(np.radians(min(2.0 * np.sqrt(2.0 if square else 1.0) * fieldOfViewRadius, 180.0)))
 
     def take(self, index):
         """Mark tile index as observed. Returns the probability it added."""
@@ -58,12 +76,12 @@ class TileProblem:
         return added
 
 
-def greedyTiles(probability, fieldOfViewRadius, count, candidateNside=32, minimumProbability=0.0):
+def greedyTiles(probability, fieldOfViewRadius, count, candidateNside=32, minimumProbability=0.0, square=False):
     """tilepy-like greedy selection. Returns the centres (unit vectors) in selection order and the probability each one added.
 
     probability lives on its own HEALPix grid. The candidates are the pixels of candidateNside whose disc holds probability.
     """
-    problem = TileProblem(probability, fieldOfViewRadius, candidateNside, minimumProbability)
+    problem = TileProblem(probability, fieldOfViewRadius, candidateNside, minimumProbability, square)
     chosen, added = [], []
     for _ in range(count):
         if problem.gains.size == 0 or problem.gains.max() <= minimumProbability:
@@ -106,22 +124,23 @@ def snakeOrder(centers, bandHeight):
 @dataclass
 class Telescope:
     """Pointing model of one instrument. All values are placeholders until the mission papers are read (PARAMETERS.md)."""
-    fieldOfViewRadius: float      # deg. Radius of the circular tile (tilepy's FOV).
+    fieldOfViewRadius: float      # deg. Radius of the circular tile (tilepy's FOV), or the half side of a square tile.
     exposure: float               # s per tile.
     maxRate: float                # deg/s, cruise speed of a slew.
     acceleration: float           # deg/s^2.
+    square: bool = False          # True: square tile with sides along RA and Dec (the Athena WFI), half side fieldOfViewRadius.
 
     def slew(self, separation):
         return slewTime(separation, self.maxRate, self.acceleration)
 
 
-def coverageInOrder(probability, centers, fieldOfViewRadius, order):
+def coverageInOrder(probability, centers, fieldOfViewRadius, order, square=False):
     """Probability each tile adds when visited in the given order (exact, overlaps charged to the later tile)."""
     nside = hp.npix2nside(probability.size)
     remaining = probability.copy()
     added = []
     for index in order:
-        pixels = discPixels(nside, centers[index], fieldOfViewRadius)
+        pixels = discPixels(nside, centers[index], fieldOfViewRadius, square)
         added.append(float(remaining[pixels].sum()))
         remaining[pixels] = 0.0
     return np.array(added)
@@ -196,13 +215,13 @@ def orderingsOfASet(probability, centers, telescope, solverIterations=100):
     result = {}
     for name, order in orders.items():
         result[name] = (order, timeline(slew, order, telescope.exposure),
-                        coverageInOrder(probability, centers, telescope.fieldOfViewRadius, order))
+                        coverageInOrder(probability, centers, telescope.fieldOfViewRadius, order, telescope.square))
     return result
 
 
 def tilepyPlan(probability, telescope, budget, candidateNside=32):
     """tilepy's selection run for as long as the time budget allows: greedy order, each tile paid with its slew from the previous one."""
-    problem = TileProblem(probability, telescope.fieldOfViewRadius, candidateNside)
+    problem = TileProblem(probability, telescope.fieldOfViewRadius, candidateNside, 0.0, telescope.square)
     chosen, elapsed = [], 0.0
     while problem.gains.size and problem.gains.max() > 0.0:
         best = int(np.argmax(problem.gains))
@@ -217,16 +236,20 @@ def tilepyPlan(probability, telescope, budget, candidateNside=32):
     centers = np.array(chosen)
     order = np.arange(len(centers))
     slew = telescope.slew(separationMatrix(centers))
-    return centers, timeline(slew, order, telescope.exposure), coverageInOrder(probability, centers, telescope.fieldOfViewRadius, order)
+    return centers, timeline(slew, order, telescope.exposure), coverageInOrder(probability, centers, telescope.fieldOfViewRadius, order, telescope.square)
 
 
 def slewAwarePlan(probability, telescope, budget, candidateNside=32, solverIterations=100, passes=4):
     """Selection that pays for the slews: take the tile with the best gain per second from where the telescope stands, until the budget
-    is spent, then reorder the set as a TSP path (which frees time) and keep filling. Starts at the most probable tile."""
-    problem = TileProblem(probability, telescope.fieldOfViewRadius, candidateNside)
+    is spent, then reorder the set and keep filling (the reordering frees time). Starts at the most probable tile.
+
+    Two orders are tried for the final set: the shortest path (tspUtils.solve, least slew time) and the minimum-latency order (tspUtils.latencySearch, the heavy tiles early),
+    started from the probability order and from the shortest path. Each is cut at the budget; the one that covers most inside the budget wins, and ties go to the lower latency.
+    The shortest path alone covers a given total sooner only when the slews matter: with long exposures and short slews it can put the heavy tiles last."""
+    problem = TileProblem(probability, telescope.fieldOfViewRadius, candidateNside, 0.0, telescope.square)
     first = int(np.argmax(problem.gains))
     chosen = [problem.centers[first]]
-    problem.take(first)
+    gainsAtTake = [problem.take(first)]
     elapsed = telescope.exposure
     for _ in range(passes):
         current = chosen[-1]
@@ -239,16 +262,66 @@ def slewAwarePlan(probability, telescope, budget, candidateNside=32, solverItera
             elapsed += costs[best]
             chosen.append(problem.centers[best])
             current = problem.centers[best]
-            problem.take(best)
+            gainsAtTake.append(problem.take(best))
         centers = np.array(chosen)
         slew = telescope.slew(separationMatrix(centers))
         order = tspUtils.solve(slew, solverIterations)
         newElapsed = timeline(slew, order, telescope.exposure)[-1]
         chosen = [centers[i] for i in order]
+        gainsAtTake = [gainsAtTake[i] for i in order]
         if newElapsed >= elapsed - 1e-9:
             break
         elapsed = newElapsed
     centers = np.array(chosen)
     slew = telescope.slew(separationMatrix(centers))
+    weights = np.array(gainsAtTake)
+    candidates = [np.arange(len(centers))]
+    if len(centers) > 3:
+        byProbability = np.concatenate(([0], 1 + np.argsort(-weights[1:], kind="stable")))
+        candidates += [tspUtils.latencySearch(slew, weights, byProbability, telescope.exposure),
+                       tspUtils.latencySearch(slew, weights, np.arange(len(centers)), telescope.exposure)]
+    scored = []
+    for order in candidates:
+        times = timeline(slew, order, telescope.exposure)
+        keep = order[:int((times <= budget).sum())]
+        added = coverageInOrder(probability, centers, telescope.fieldOfViewRadius, keep, telescope.square)
+        scored.append((-added.sum(), tspUtils.latency(slew, weights, keep, telescope.exposure) / max(len(keep), 1), keep, added))
+    scored.sort(key=lambda row: (round(row[0], 12), row[1]))
+    keep, added = scored[0][2], scored[0][3]
+    return centers[keep], timeline(slew, keep, telescope.exposure), added
+
+
+def rasterPlan(probability, telescope, regionCredibility=0.9):
+    """The naive raster scan of the Athena papers: a lattice of tiles side by side (no overlap) over the region that holds regionCredibility of the
+    probability, visited row by row in declination with the direction alternating (a snake). Every tile of the lattice that touches the region is observed,
+    whatever its probability, and the plan starts at the top row. Needs square tiles for a gapless lattice (a flat-sky lattice of the tile side, rows of constant declination).
+    Returns the centres, the time at the end of each exposure (slews paid) and the probability each tile adds."""
+    nside = hp.npix2nside(probability.size)
+    side = 2.0 * telescope.fieldOfViewRadius
+    order = np.argsort(probability)[::-1]
+    region = order[:np.searchsorted(np.cumsum(probability[order]), regionCredibility) + 1]
+    longitude, latitude = hp.pix2ang(nside, region, lonlat=True)
+    longitude = (longitude - longitude.mean() + 180.0) % 360.0 - 180.0 + longitude.mean()   # keep the region contiguous across RA = 0
+    inRegion = np.zeros(probability.size, dtype=bool)
+    inRegion[region] = True
+    centers = []
+    row = 0
+    top = latitude.max()
+    while top - (row + 0.5) * side > latitude.min() - 0.5 * side:
+        dec = top - (row + 0.5) * side
+        band = np.abs(latitude - dec) <= 0.5 * side
+        if band.any():
+            step = side / max(np.cos(np.radians(dec)), 0.05)
+            first, last = longitude[band].min(), longitude[band].max()
+            centersRa = np.arange(first, last + step, step)
+            centersRa = centersRa if row % 2 == 0 else centersRa[::-1]
+            for ra in centersRa:
+                vector = hp.ang2vec(ra, dec, lonlat=True)
+                pixels = discPixels(nside, vector, telescope.fieldOfViewRadius, telescope.square)
+                if inRegion[pixels].any():
+                    centers.append(vector)
+        row += 1
+    centers = np.array(centers)
+    slew = telescope.slew(separationMatrix(centers))
     order = np.arange(len(centers))
-    return centers, timeline(slew, order, telescope.exposure), coverageInOrder(probability, centers, telescope.fieldOfViewRadius, order)
+    return centers, timeline(slew, order, telescope.exposure), coverageInOrder(probability, centers, telescope.fieldOfViewRadius, order, telescope.square)
