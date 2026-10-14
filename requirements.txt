@@ -6,6 +6,7 @@ healpy>=1.17
 numba>=0.60
 matplotlib>=3.9
 pytest
+# The tilepy comparison environment (.venv) needs pandas<3 (tilepy 3.0.8 uses a removed argument) and numba.
 # Notebook and tooling
 jupyterlab
 nbconvert>=7.16

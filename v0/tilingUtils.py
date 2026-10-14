@@ -164,19 +164,26 @@ def tilepyRankingOrder(centers, probabilities, alpha, beta):
     return np.array(ranked)
 
 
-def tilepyClusterOrder(centers, probabilities, distanceThreshold=1.0):
+def tilepyClusterOrderFromCoordinates(longitude, latitude, probabilities, distanceThreshold=1.0):
     """tilepy's clustering order (Ranking_Space_AI): agglomerative clustering (scikit-learn defaults, Ward linkage) of the (RA, Dec) in degrees with a distance
     threshold of 1.0, then the clusters in the order of their labels and, inside each cluster, the tiles by decreasing probability.
-    The labels have no meaning in space, so the order of the clusters is arbitrary, and the start is not the most probable tile."""
+    The labels have no meaning in space, so the order of the clusters is arbitrary, and the start is not the most probable tile.
+    Pointings on a regular grid have equal distances, so the merge order depends on rounding at the 1e-15 level: the same tiles read back from a text file can be
+    labelled differently from the same tiles in memory."""
     from sklearn.cluster import AgglomerativeClustering
-    longitude = np.degrees(np.arctan2(centers[:, 1], centers[:, 0])) % 360.0
-    latitude = np.degrees(np.arcsin(np.clip(centers[:, 2], -1.0, 1.0)))
     labels = AgglomerativeClustering(n_clusters=None, distance_threshold=distanceThreshold).fit_predict(np.stack([longitude, latitude], axis=1))
     order = []
     for label in sorted(set(labels)):
         members = np.where(labels == label)[0]
         order.extend(members[np.argsort(-probabilities[members], kind="stable")])
     return np.array(order)
+
+
+def tilepyClusterOrder(centers, probabilities, distanceThreshold=1.0):
+    """tilepyClusterOrderFromCoordinates for unit vectors."""
+    longitude = np.degrees(np.arctan2(centers[:, 1], centers[:, 0])) % 360.0
+    latitude = np.degrees(np.arcsin(np.clip(centers[:, 2], -1.0, 1.0)))
+    return tilepyClusterOrderFromCoordinates(longitude, latitude, probabilities, distanceThreshold)
 
 
 def orderingsOfASet(probability, centers, telescope, solverIterations=100):
