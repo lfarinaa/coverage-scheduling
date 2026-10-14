@@ -14,6 +14,11 @@ small. With a small field of view and a space telescope the slew is a real cost,
 probable tile, and the selection itself becomes an orienteering problem (collect the most probability in a time budget).
 About 30 tiles are typical, so simple solvers (nearest neighbour, 2-opt, Or-opt) that run in about a millisecond are enough.
 
+## What tilepy already does about ordering
+
+tilepy 3.0.8 selects tiles greedily and, for space observatories only, can reorder them afterwards (nearest-neighbour-like ranking or clustering, `doRank`).
+It has no TSP, no slew-time model and no time budget; its papers list a TSP-style slew minimisation as future work. Details and numbers: [FINDINGS.md](FINDINGS.md) section 6.
+
 ## What is where
 
 | | |

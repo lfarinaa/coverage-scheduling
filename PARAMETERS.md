@@ -20,6 +20,14 @@ Every number in the code is a placeholder until a source is listed here. Bibliog
 | Example map areas | 50, 1000, 5000 deg^2 (90%) | Compact, banana, ring events | Placeholder shapes, sizes typical of LVK ([singer2014lvk], to verify) |
 | Tile candidates | HEALPix nside 32 centres (1.8 deg spacing) | Where a tile may be centred | Placeholder, tilepy uses its own reduced nside |
 
+## tilepy inputs relevant to ordering
+
+| Input | Default | Meaning | Source |
+|---|---|---|---|
+| `doRank` | false | Switch on the observation planner (reordering) for space observatories | tilepy 3.0.8, `ObservationScheduler.py` |
+| `alphaR`, `betaR` | 0, 0 | Weights of distance and probability in `Ranking_Space`; 0, 0 keeps the probability order | `RankingObservationTimes.py` |
+| clustering threshold | 1.0 deg | Hard-coded in `Ranking_Space_AI` | same |
+
 ## Open decisions
 
 - **Athena X-IFU is the case of most interest** (science and size). Its 5 arcmin tile is about 0.0136 deg^2, so a 50 deg^2 map is thousands of tiles: it needs a map of order 1 deg^2 or a galaxy-targeted list. To decide with the user.

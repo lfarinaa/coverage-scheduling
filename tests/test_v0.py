@@ -71,6 +71,14 @@ def test_iteratedSearchNearExact():
         assert tsp.pathLength(distance, tsp.solve(distance, 100)) <= 1.02 * tsp.pathLength(distance, tsp.exact(distance))
 
 
+def test_tilepyRankingOrders():
+    probability = su.exampleSkymap("banana", nside=64)
+    centers, added = tl.greedyTiles(probability, 2.0, 12, candidateNside=16)
+    assert list(tl.tilepyRankingOrder(centers, added, 0.0, 0.0)) == list(np.argsort(-added, kind="stable"))
+    for order in (tl.tilepyRankingOrder(centers, added, 1.0, 0.5), tl.tilepyClusterOrder(centers, added)):
+        assert sorted(order) == list(range(len(centers)))
+
+
 if __name__ == "__main__":
     for name, function in list(globals().items()):
         if name.startswith("test_"):

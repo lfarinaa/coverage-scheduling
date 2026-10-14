@@ -45,7 +45,12 @@ code("""
 probability = maps["banana"]
 centers, _ = tl.greedyTiles(probability, small.fieldOfViewRadius, 40, candidateNside=64)
 orderings = tl.orderingsOfASet(probability, centers, small)
-fig, axes = plt.subplots(1, 4, figsize=(14, 3.4), sharex=True, sharey=True)
+# tilepy 3.0.8 also reorders the tiles of space observatories (doRank in the configuration, Ranking_Space and Ranking_Space_AI). Both are re-implemented in tilingUtils.
+_, addedByGreedy = tl.greedyTiles(probability, small.fieldOfViewRadius, 40, candidateNside=64)
+slewOfSet = small.slew(tl.separationMatrix(centers))
+for label, order in (("tilepy ranking (alpha 1, beta 0.5)", tl.tilepyRankingOrder(centers, addedByGreedy, 1.0, 0.5)), ("tilepy clustering", tl.tilepyClusterOrder(centers, addedByGreedy))):
+    orderings[label] = (order, tl.timeline(slewOfSet, order, small.exposure), tl.coverageInOrder(probability, centers, small.fieldOfViewRadius, order))
+fig, axes = plt.subplots(2, 3, figsize=(13, 7), sharex=True, sharey=True); axes = axes.ravel()
 extent = pu.extentOf(probability, 2.0, 0.9)
 for axis, (name, (order, times, added)) in zip(axes, orderings.items()):
     pu.drawMap(axis, probability, extent)
@@ -57,8 +62,12 @@ for name, (order, times, added) in orderings.items():
     axis.step(times / 60.0, np.cumsum(added), where="post", label=name)
 axis.set_xlabel("time (min)"); axis.set_ylabel("covered probability"); axis.legend(); fig.tight_layout()
 """)
+code("""
+for name, (order, times, added) in orderings.items():
+    print(f"{name:38s} slew time {times[-1] - len(order) * small.exposure:7.0f} s")
+""")
 md("""
-All four orders cover the same probability, so the only possible gain is the slew time. For the LST configuration of tilepy the tiles last 20 minutes
+All orders cover the same probability, so the only possible gain is the slew time. For the LST configuration of tilepy the tiles last 20 minutes
 and the slews take seconds, so **order does not matter there** (next cell). It matters when the exposure is short against the slew and settle time.
 """)
 code("""

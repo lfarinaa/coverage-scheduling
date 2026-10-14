@@ -18,5 +18,7 @@
 - [ ] Revisits: a merger that predates the radiation by months to a year, a time-dependent probability map (the localisation grows with
       the source ageing and the instrument sensitivity changes), and a plan over many visits.
 - [ ] Speed: single core well below 1 s for the full plan, measured; consider a numba-free or C-portable version for on-board use.
+- [x] Check what tilepy offers beyond greedy: reordering only (nearest-neighbour-like ranking and clustering for space observatories), no TSP (FINDINGS 6).
+- [ ] Run tilepy's `doRank` ordering inside tilepy (a space observatory configuration) to confirm the re-implementation, as done for the 2D greedy rule.
 - [ ] Drop-in package: same inputs and outputs as tilepy's `PGWinFoV` (astropy Table of time, RA, Dec, PGW, ...), tested in a separate
       environment where tilepy is installed.
