@@ -36,10 +36,11 @@ halfSide = 0.5 * np.sqrt(wfiArea)   # deg
 exposure = 1.0e4                  # s per tile [ronchini2022perspectives Sect. 3.3; the white paper has 9 ks].
 slewRate = 1.0 / 60.0             # deg/s: 1 deg/min [nandra2013athena Table 7.1]. The white paper's LISA case assumes 4 deg/min.
 acceleration = 0.01               # deg/s^2. Placeholder (it only rounds the start and end of a slew: 0.03 deg is the ramp).
-deadTime = 1800.0                 # s. 0.5 h per tile, as applied by [ronchini2022perspectives]; the ESA requirement it comes from is a ToO settling, see FINDINGS 4.
+deadTime = 1800.0                 # s per tile. NOT a mission value: the only per-tile dead time in the papers is the 30 min that [ronchini2022perspectives] Sect. 3.3 assumes "to slew from one sub-region of the mosaic to the adjacent one",
+                                  # citing the ESA proposal, whose Table 7.1 lists 0.5 h only as the post-slew settling of a ToO acquisition for the X-IFU. The white paper has no dead time (4 deg/min agility). Used below only as a sensitivity.
 
 scenarios = {"slew only (1 deg/min)": tl.Telescope(halfSide, exposure, slewRate, acceleration, square=True),
-             "slew + 30 min dead time per tile": tl.Telescope(halfSide, exposure + deadTime, slewRate, acceleration, square=True)}
+             "slew + 30 min per tile (Ronchini assumption, sensitivity)": tl.Telescope(halfSide, exposure + deadTime, slewRate, acceleration, square=True)}
 maps = {"compact 10 deg²": su.exampleSkymap("compact", nside=512, area=10.0),
         "arc 10 deg²": su.exampleSkymap("banana", nside=512, area=10.0, azimuthConcentration=30.0)}
 for name, probability in maps.items():
@@ -112,9 +113,21 @@ for (scenario, mapName), row in plans.items():
         print(f"{mapName + ' | ' + ('slew' if scenario.startswith('slew only') else 'slew+30min') + ' | ' + planName:58s} {covered(1):7.3f} {covered(2):7.3f} {covered(3):7.3f} {reach(0.5):>8s} {reach(0.8):>8s} {int((times <= 3 * day).sum()):9d} {seconds:7.2f}s")
 """)
 md("""
+**Sensitivity to a per-tile overhead.** No source gives a dead time for a step of the raster, so the table above has one baseline (slew only, the ESA requirement and the white paper) and one
+sensitivity at the 30 minutes that Ronchini et al. assume. The scan below varies the overhead per tile from none to one hour.
+""")
+code("""
+probability = maps["compact 10 deg²"]
+print(f"{'overhead per tile':>18s} {'raster P(3 d)':>14s} {'probability order P(3 d)':>25s} {'tiles in 3 d':>13s}")
+for overhead in (0.0, 600.0, 1800.0, 3600.0):
+    telescope = tl.Telescope(halfSide, exposure + overhead, slewRate, acceleration, square=True)
+    raster = tl.rasterPlan(probability, telescope); ordered = tl.tilepyPlan(probability, telescope, 3 * day - tooDelay, 128)
+    print(f"{overhead / 60:15.0f} min {tl.figureOfMerit(raster[1] + tooDelay, raster[2], 3 * day):14.3f} {tl.figureOfMerit(ordered[1] + tooDelay, ordered[2], 3 * day):25.3f} {int((ordered[1] + tooDelay <= 3 * day).sum()):13d}")
+""")
+md("""
 Reading the table: the raster covers the whole region eventually, but it spends its first days on tiles in the order of the lattice, not of the probability.
 With 1e4 s per tile and a slew of about 40 s (1 deg/min over about 0.6 deg), the slews are 0.4% of the time, so the **order** does not matter and the slew-aware plan
-equals the probability-ordered one. The 30 minute dead time per tile is a constant per tile, so it also does not change the order, only how many tiles fit in a given time.
+equals the probability-ordered one. A dead time per tile, whatever its value, is a constant per tile, so it does not change the order, only how many tiles fit in a given time.
 What matters here is **which tiles come first**.
 """)
 nb = nbf.v4.new_notebook(cells=cells, metadata={"kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"}})
