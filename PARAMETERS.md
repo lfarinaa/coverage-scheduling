@@ -15,7 +15,7 @@ Every number in the code is a placeholder until a source is listed here. Bibliog
 | Athena post-slew settling | 0.5 h is the requirement "for settling within the X-IFU field of view" after a ToO slew; **not** a per-tile raster cost | Settling to the arcsec pointing needed to put a source in the 5 arcmin X-IFU | [nandra2013athena] Table 7.1. [ronchini2022perspectives] Sect. 3.3 *assumes* 0.5 h as a dead time per WFI tile ("to slew to the adjacent sub-region", citing this table); the table does not say that, and the white paper has no dead time. It is therefore only a sensitivity in the notebook, not a baseline: any extra wait after a raster step (about 0.6 deg) is not given in either source, so the model has none and only the slew speed is scanned |
 | Athena instrument exchange | 0.5 h | Moving the WFI or the X-IFU into the focus (movable instrument platform) | [nandra2013athena] Table 7.1 |
 | `maxRate`, `acceleration` | LST-like 4 deg/s, 1 deg/s^2; small-FoV demo 1 deg/s, 0.1 deg/s^2 | Trapezoidal slew profile. The notebook scans the speed | **Placeholder.** Real LST and Athena values to find |
-| (no settle time) | | A wait after each slew for vibration to damp | **Removed 2026-10-11** at the user's request: not a thing, and no source gives one for a raster step. The Athena 0.5 h "post slew settling" is a ToO requirement, see the Athena rows |
+| (no settle time) | | A wait after each slew for vibration to damp | **Removed 2026-10-11**: no source gives one for a raster step. The Athena 0.5 h "post slew settling" is a ToO requirement, see the Athena rows |
 | `exposure` | 1200 s (LST, tilepy `duration`); 60 s (demo) | Time per tile | LST: tilepy config. Demo: Placeholder |
 | Example map areas | 50, 1000, 5000 deg^2 (90%) | Compact, banana, ring events | Placeholder shapes, sizes typical of LVK ([singer2014lvk], to verify) |
 | Tile candidates | HEALPix nside 32 centres (1.8 deg spacing) | Where a tile may be centred | Placeholder, tilepy uses its own reduced nside |
@@ -30,7 +30,7 @@ Every number in the code is a placeholder until a source is listed here. Bibliog
 
 ## Open decisions
 
-- **Athena X-IFU is the case of most interest** (science and size). Its 5 arcmin tile is about 0.0136 deg^2, so a 50 deg^2 map is thousands of tiles: it needs a map of order 1 deg^2 or a galaxy-targeted list. To decide with the user.
+- **Athena X-IFU is the case of most interest** (science and size). Its 5 arcmin tile is about 0.0136 deg^2, so a 50 deg^2 map is thousands of tiles: it needs a map of order 1 deg^2 or a galaxy-targeted list. Open decision.
 
 - **Figure of merit.** Decided 2026-10-10: covered probability within a time budget, with room for extension (`figureOfMerit(times, added, budget, timeWeight)`). Others to add: Candidates: detection probability (coverage times the chance
   that the source is visible, depends on distance and the flux decay), coverage with revisits, time to reach a given coverage.

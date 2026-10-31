@@ -14,3 +14,6 @@ references/text/
 .venv/
 output/
 references/tileX/
+
+# Local planning notes, not versioned
+GOALS.local.md

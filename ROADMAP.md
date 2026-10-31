@@ -13,7 +13,7 @@
 - [ ] Orienteering selection, better: local search that swaps tiles, and check against an exact or CP-SAT solution on small cases (ortools is in `.venv`).
 - [ ] Time budget of `slewAwarePlan` at 100+ tiles is seconds (iterated search dominates), against the 1 s goal: profile, cut iterations, port the loops.
 - [x] Athena WFI: 10 deg2 maps, 0.4 deg2 square tiles, 1e4 s, slew 1 deg/min and 30 min dead time (FINDINGS 8): the order is irrelevant, which tile first is what matters.
-- [ ] Athena X-IFU on a refined region or a galaxy list: needs its own exposure and use case (decide with the user).
+- [ ] Athena X-IFU on a refined region or a galaxy list: needs its own exposure and use case (open decision).
 - [ ] Time-weighted figure of merit for a fading afterglow (`figureOfMerit(timeWeight=...)`), and the minimum-latency order inside it.
 - [ ] Athena: small field of view, space telescope (no night, but Earth and Sun constraints and a slew model), compare with the raster scan
       of the Athena white papers (to find).
