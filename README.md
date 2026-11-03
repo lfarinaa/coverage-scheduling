@@ -17,7 +17,7 @@ About 30 tiles are typical, so simple solvers (nearest neighbour, 2-opt, Or-opt)
 ## What tilepy already does about ordering
 
 tilepy 3.0.8 selects tiles greedily and, for space observatories only, can reorder them afterwards (nearest-neighbour-like ranking or clustering, `doRank`).
-It has no TSP, no slew-time model and no time budget; its papers list a TSP-style slew minimisation as future work. Details and numbers: [FINDINGS.md](FINDINGS.md) section 6.
+It has no TSP, no slew-time model and no time budget; its papers list a TSP-style slew minimisation as future work. Details and numbers: [docs/RESULTS.md](docs/RESULTS.md).
 
 ## What is where
 
@@ -33,7 +33,7 @@ It has no TSP, no slew-time model and no time budget; its papers list a TSP-styl
 | [`tools/runTilepyRanking.py`](tools/runTilepyRanking.py) | Run tilepy's own ordering functions and compare with v0 |
 | [`tools/runTilepy.py`](tools/runTilepy.py), [`tools/compareTilepy.py`](tools/compareTilepy.py) | Run tilepy on a synthetic map (in `.venv`) and compare its pointings with v0's re-implementation and a joint choice |
 | [`tests/test_v0.py`](tests/test_v0.py) | Regression tests |
-| [`FINDINGS.md`](FINDINGS.md) | Running log of results and artifacts |
+| [`docs/RESULTS.md`](docs/RESULTS.md) | The comparison with tilepy's own ordering |
 | [`PARAMETERS.md`](PARAMETERS.md) | Every input, its meaning, source and open decisions |
 | [`ROADMAP.md`](ROADMAP.md) | What is planned |
 
