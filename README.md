@@ -47,4 +47,4 @@ jupyter nbconvert --to notebook --execute --inplace v0/slewAwareTiling.ipynb   #
 ```
 
 Conventions are those of AutoDetOpt: every number carries a source or the word "Placeholder", camelCase names without unit suffixes,
-formulas in `*Utils.py` files, a running `FINDINGS.md`.
+formulas in `*Utils.py` files.

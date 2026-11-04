@@ -33,13 +33,13 @@ import tileX.fitness
 from tileX.fitness import compute_fitness
 warnings.filterwarnings("ignore")
 # tileX hard-codes a minimum altitude of 35 deg (observatory.MIN_ALT_DEG_DEFAULT) in is_visible; tilepy's LST configuration uses a zenith cut of 70 deg = 20 deg of altitude, and all
-# four tilepy pointings of FINDINGS 5 are below 35 deg (their tileX fitness is -200: four hard violations). The same cut for both, without editing tileX:
+# four pointings of the tilepy run are below 35 deg (their tileX fitness is -200: four hard violations). The same cut for both, without editing tileX:
 tileX.fitness.is_visible = functools.partial(tileX.fitness.is_visible, min_alt_deg=20.0)
 
 case = sys.argv[1]
 populationSize, generations = (int(sys.argv[2]) if len(sys.argv) > 2 else 40), (int(sys.argv[3]) if len(sys.argv) > 3 else 60)
 location = co.EarthLocation(lat=28.761944 * u.deg, lon=-17.89 * u.deg, height=2200 * u.m)   # La Palma, tilepy's FollowupParameters_LST.ini.
-nightStart = datetime(2026, 3, 18, 20, 40, 24, tzinfo=timezone.utc)                          # First slot of the tilepy run of FINDINGS 5.
+nightStart = datetime(2026, 3, 18, 20, 40, 24, tzinfo=timezone.utc)                          # First slot of the tilepy run (tools/runTilepy.py).
 if case == "A":
     telescope, genes, candidateNside, exposure = tl.Telescope(2.5, 1200.0, 4.0, 1.0), 4, 32, 1200.0
 else:
