@@ -1,50 +1,51 @@
 # UberTilepy
 
-> **Status: work in progress, local only (not pushed anywhere).** A drop-in replacement for the path planning of
-> [tilepy](https://github.com/astro-transients/tilepy): given a probability sky map (gravitational-wave localisation) and a telescope
-> with a small field of view, choose the pointings **and the order of visiting them** so that the detection probability grows as fast
-> as possible. Targets: CTA first (to reproduce the published tilepy results), then Athena (small field of view, slews matter), then
-> revisits over months to a year.
+### Follow-up plans for gravitational-wave alerts that know what a slew costs
+
+<p align="center">
+  <img src="docs/figures/slewAwareVsGreedy.png" alt="Greedy plan against slew-aware plan on a banana-shaped sky map, and covered probability against time" width="950">
+</p>
+
+<sub>A 3 h follow-up of a 1000 deg² banana with 0.5 deg tiles of 60 s and a 1 deg/s slew (placeholder telescope). tilepy's greedy rule (left) jumps to the next best
+tile wherever it is; the slew-aware plan (middle) walks along the strip and covers 18% more probability in the same time (right).</sub>
+
+> **Status: work in progress, not yet a package.** The planners, the comparisons with tilepy and two notebooks work; the drop-in interface to tilepy is next.
 
 ## The idea
 
-tilepy picks, for each observation slot, the tile that covers the most uncovered probability (greedy maximum coverage) and observes
-them in that order, with no cost for moving between tiles. That is the right thing when the slots are fixed by the night and the slew is
-small. With a small field of view and a space telescope the slew is a real cost, so the order is a travelling-salesman path from the most
-probable tile, and the selection itself becomes an orienteering problem (collect the most probability in a time budget).
-About 30 tiles are typical, so simple solvers (nearest neighbour, 2-opt, Or-opt) that run in about a millisecond are enough.
+[tilepy](https://github.com/astro-transients/tilepy) schedules the follow-up of a gravitational-wave (GW) alert by a telescope with a small field of view: for each
+observation slot it takes the tile that covers the most probability not yet covered (greedy maximum coverage). Moving between tiles is free in that model. For a
+ground telescope with 20 min tiles that is right; for a small field of view, short exposures or a slow spacecraft, the slews take a real share of the time.
 
-## What tilepy already does about ordering
+UberTilepy plans with the slews on the clock:
 
-tilepy 3.0.8 selects tiles greedily and, for space observatories only, can reorder them afterwards (nearest-neighbour-like ranking or clustering, `doRank`).
-It has no TSP, no slew-time model and no time budget; its papers list a TSP-style slew minimisation as future work. Details and numbers: [docs/RESULTS.md](docs/RESULTS.md).
+- **selection by gain per second:** the next tile is the one with the most probability per second of exposure plus slew from where the telescope stands;
+- **order:** the visiting order is a shortest open path (a travelling-salesman problem, 2-opt, Or-opt and iterated local search) or, when the heavy tiles must come
+  early, a minimum-latency order; about 30 tiles are solved in milliseconds on one core;
+- **joint choice:** for fixed observation slots, the tiles are chosen together instead of one after the other.
 
-## What is where
+## What it gives
 
-| | |
+| Case | Result |
 |---|---|
-| [`v0/skymapUtils.py`](v0/skymapUtils.py) | Synthetic GW maps (product of rings: compact, banana, ring) at a chosen 90% area |
-| [`v0/tilingUtils.py`](v0/tilingUtils.py) | tilepy-like greedy selection, slew model (trapezoid in speed), orderings, slew-aware selection under a time budget, figure of merit |
-| [`v0/tspUtils.py`](v0/tspUtils.py) | Open-path TSP: nearest neighbour, 2-opt, Or-opt, iterated local search (numba), exact Held-Karp reference |
-| [`v0/slewAwareTiling.ipynb`](v0/slewAwareTiling.ipynb) | Executable notebook with the results so far |
-| [`v0/athenaWfi.ipynb`](v0/athenaWfi.ipynb) | Athena WFI on 10 deg² maps: raster against probability order against slew-aware |
-| [`v0/plotUtils.py`](v0/plotUtils.py) | Plot helpers |
-| [`tools/compareTileX.py`](tools/compareTileX.py) | Compare v0 with the genetic algorithm of tileX (cloned to `references/tileX`) |
-| [`tools/runTilepyRanking.py`](tools/runTilepyRanking.py) | Run tilepy's own ordering functions and compare with v0 |
-| [`tools/runTilepy.py`](tools/runTilepy.py), [`tools/compareTilepy.py`](tools/compareTilepy.py) | Run tilepy on a synthetic map (in `.venv`) and compare its pointings with v0's re-implementation and a joint choice |
-| [`tests/test_v0.py`](tests/test_v0.py) | Regression tests |
-| [`docs/RESULTS.md`](docs/RESULTS.md) | The comparison with tilepy's own ordering |
-| [`PARAMETERS.md`](PARAMETERS.md) | Every input, its meaning, source and open decisions |
-| [`ROADMAP.md`](ROADMAP.md) | What is planned |
+| Small field of view, 3 h budget | **+18%** covered probability over tilepy's greedy rule at 1 deg/s, **+41%** at 0.25 deg/s |
+| Same tiles, different order | 12% less time: the order alone gains little, the **selection** is what pays |
+| Large-Sized Telescope (LST) of the Cherenkov Telescope Array Observatory (CTAO), tilepy's configuration | tilepy's pointings **reproduced exactly**; a joint choice of the 4 tiles covers **4 to 5%** more |
+| Athena Wide Field Imager, 10 deg² region | ordering the tiles by probability (tilepy's rule already does) covers **3.6 to 9 times** more by day 1 than the raster scan of the Athena papers; with 1e4 s tiles the slews change nothing |
 
-## Quick start
+<p align="center">
+  <img src="docs/figures/gainVsSlewSpeed.png" alt="Covered probability in 3 h against slew speed for the greedy and slew-aware plans" width="420">
+</p>
 
-```bash
-conda activate astro
-python tests/test_v0.py
-jupyter nbconvert --to notebook --execute --inplace v0/slewAwareTiling.ipynb   # about 1 min, 35 s once cache/ holds the plans
-# tilepy itself lives in a separate environment (.venv, git-ignored): its pins would downgrade scipy and matplotlib in astro
-```
+Details, caveats and the comparison with tilepy's own reordering for space observatories are in [docs/RESULTS.md](docs/RESULTS.md). The sky maps are synthetic
+and most telescope numbers are placeholders, each listed with its status in [PARAMETERS.md](PARAMETERS.md).
 
-Conventions are those of AutoDetOpt: every number carries a source or the word "Placeholder", camelCase names without unit suffixes,
-formulas in `*Utils.py` files.
+## Using it
+
+The planners are plain Python functions (numpy, healpy, numba) in [`v0/`](v0); the [manual](docs/MANUAL.md) shows how to call them and run the notebooks,
+and the [API reference](docs/API.md) gives every function with its formula. The results are in two executable notebooks,
+[slewAwareTiling](v0/slewAwareTiling.ipynb) and [athenaWfi](v0/athenaWfi.ipynb).
+
+---
+
+<sub>Comments, real sky maps and telescope parameters are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md) and [ROADMAP.md](ROADMAP.md).</sub>

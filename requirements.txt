@@ -1,13 +1,16 @@
 # Versions the project was developed and tested with (the "astro" conda env). tilepy itself is NOT installed there: it would upgrade
-# astropy and scipy. Its source is read from the wheel for reference, and integration tests will use a separate environment.
+# astropy and scipy. It runs in a separate environment, .venv (see docs/MANUAL.md).
 numpy>=2.0
 scipy>=1.14
 healpy>=1.17
 numba>=0.60
 matplotlib>=3.9
+astropy>=6.1          # comparison scripts (coordinates, times)
+scikit-learn>=1.5     # tilepy's clustering order (tilingUtils.tilepyClusterOrder)
 pytest
 # The tilepy comparison environment (.venv) needs pandas<3 (tilepy 3.0.8 uses a removed argument) and numba.
 # Notebook and tooling
 jupyterlab
 nbconvert>=7.16
+nbclient>=0.10
 nbstripout>=0.9

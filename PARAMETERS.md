@@ -18,7 +18,7 @@ Every number in the code is a placeholder until a source is listed here. Bibliog
 | (no settle time) | | A wait after each slew for vibration to damp | **Removed 2026-10-11**: no source gives one for a raster step. The Athena 0.5 h "post slew settling" is a ToO requirement, see the Athena rows |
 | `exposure` | 1200 s (LST, tilepy `duration`); 60 s (demo) | Time per tile | LST: tilepy config. Demo: Placeholder |
 | Example map areas | 50, 1000, 5000 deg^2 (90%) | Compact, banana, ring events | Placeholder shapes, sizes typical of LVK ([singer2014lvk], to verify) |
-| Tile candidates | HEALPix nside 32 centres (1.8 deg spacing) | Where a tile may be centred | Placeholder, tilepy uses its own reduced nside |
+| Tile candidates | HEALPix centres: nside 32 by default (1.8 deg spacing), 64 for 0.5 deg tiles, 128 for the WFI (0.46 deg) | Where a tile may be centred | Placeholder (a spacing below the tile size); tilepy uses its own reduced nside (256 in the LST configuration) |
 
 ## tilepy inputs relevant to ordering
 
@@ -32,6 +32,7 @@ Every number in the code is a placeholder until a source is listed here. Bibliog
 
 - **Athena X-IFU is the case of most interest** (science and size). Its 5 arcmin tile is about 0.0136 deg^2, so a 50 deg^2 map is thousands of tiles: it needs a map of order 1 deg^2 or a galaxy-targeted list. Open decision.
 
-- **Figure of merit.** Decided 2026-10-10: covered probability within a time budget, with room for extension (`figureOfMerit(times, added, budget, timeWeight)`). Others to add: Candidates: detection probability (coverage times the chance
+- **Figure of merit.** Decided 2026-10-10: covered probability within a time budget, with room for extension (`figureOfMerit(times, added, budget, timeWeight)`). Candidates to add: detection probability (coverage times the chance
   that the source is visible, depends on distance and the flux decay), coverage with revisits, time to reach a given coverage.
-- **Tile set or order.** v0 keeps tilepy's tile set and optimises only the order. The real gain needs the selection to know about slews.
+- **Tile set or order.** Decided: both. `orderingsOfASet` keeps tilepy's tile set and changes only the order; `slewAwarePlan` also chooses the tiles, which is where the gain is
+  on a small field of view (docs/RESULTS.md).

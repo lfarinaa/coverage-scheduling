@@ -536,6 +536,25 @@ Joint choice of one tile per slot by coordinate ascent: for each slot in turn, r
 other slots' tiles, and repeat until no slot changes. Each step can only raise the covered probability, so it ends at a local optimum.
 Input and output: list of candidate indices, one per slot.
 
+## `tools/exportFigures.py`
+
+Export the key figures of the executed notebooks to docs/figures, for the README.
+
+Run it from anywhere after executing the notebooks of v0/ (the figures are the notebooks' own outputs):
+
+    python tools/exportFigures.py
+
+The committed notebooks have no outputs (nbstripout), so this reads the working copies that were executed. A figure whose notebook has not been
+executed is skipped with a message. Re-export and commit the figures only when the results change in a way worth showing.
+
+### `cellImages(notebookPath, marker)`
+
+The PNG images (bytes) of the first code cell of the notebook whose source contains marker, or an empty list.
+
+### `main()`
+
+Write every selected figure that exists in the executed notebooks, and report the ones that do not.
+
 ## `tools/runTilepy.py`
 
 Runs tilepy itself on a synthetic map and prints its pointings, for comparison with v0/tilingUtils.py.
