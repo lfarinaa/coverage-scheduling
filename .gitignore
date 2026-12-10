@@ -10,10 +10,18 @@ references/*.pdf
 references/*.html
 references/text/
 
-# tilepy comparison environment (tilepy pins older numpy/scipy/matplotlib than the astro env)
-.venv/
+# tilepy comparison environment (tilepy pins older numpy/scipy/matplotlib than the astro env), its outputs, and the tileX clone
 output/
 references/tileX/
+
+# JPL planetary ephemeris (DE440s) that tilepy downloads into the working directory when it computes Sun and Moon positions: third-party data, kept locally
+*.bsp
+
+# Results of long notebook calculations, cached by their inputs (regenerable)
+cache/
+
+# Claude Code session settings
+.claude/
 
 # Local planning notes, not versioned
 GOALS.local.md
