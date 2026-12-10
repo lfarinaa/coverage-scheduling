@@ -32,6 +32,7 @@ def findProblems(message):
 
 
 def main():
+    """Command line: check one message file (--message) or every commit of a range (--range); exit code 1 when a rule is broken."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--message", help="path of a commit message file (a commit-msg hook gets it as its argument)")
     parser.add_argument("--range", help="a git revision range to audit, for example origin/main..HEAD")

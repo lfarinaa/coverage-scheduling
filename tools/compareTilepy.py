@@ -57,6 +57,7 @@ visibleBySlot = [sky.transform_to(co.AltAz(obstime=t, location=location)).alt.va
 
 
 def coverage(choice):
+    """Probability of the union of the chosen tiles' discs (no double counting): Σ_i p_i [pixel i in at least one disc], with [·] the indicator function."""
     covered = np.zeros(probability.size, dtype=bool)
     for index in choice:
         covered[discs[index]] = True
@@ -64,6 +65,9 @@ def coverage(choice):
 
 
 def coordinateAscent(choice):
+    """Joint choice of one tile per slot by coordinate ascent: for each slot in turn, replace its tile by the visible candidate that adds most to the union of the
+    other slots' tiles, and repeat until no slot changes. Each step can only raise the covered probability, so it ends at a local optimum.
+    Input and output: list of candidate indices, one per slot."""
     choice = list(choice)
     improved = True
     while improved:

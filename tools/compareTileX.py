@@ -50,6 +50,7 @@ radius = telescope.fieldOfViewRadius
 
 
 def visible(longitude, latitude, time_):
+    """True when the direction (RA, Dec in degrees) is above 20 deg of altitude at La Palma at the given time (tilepy's zenith cut of 70 deg)."""
     sky = co.SkyCoord(longitude * u.deg, latitude * u.deg)
     return sky.transform_to(co.AltAz(obstime=Time(time_), location=location)).alt.deg > 20.0
 

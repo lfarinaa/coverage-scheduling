@@ -11,6 +11,7 @@ import tspUtils as tsp
 
 
 def test_skymapAreaAndNormalisation():
+    """Each example map sums to 1 and its 90% credible area is within 2% of the requested one."""
     for kind, area in (("compact", 50.0), ("banana", 1000.0), ("ring", 5000.0)):
         probability = su.exampleSkymap(kind, nside=128)
         assert abs(probability.sum() - 1.0) < 1e-12
@@ -18,6 +19,7 @@ def test_skymapAreaAndNormalisation():
 
 
 def test_tspHeuristicAgainstExact():
+    """On 20 random sets of 10 points, the local search path is within 5% of the exact Held-Karp path."""
     rng = np.random.default_rng(1)
     for _ in range(20):
         points = rng.random((10, 2))
@@ -26,12 +28,14 @@ def test_tspHeuristicAgainstExact():
 
 
 def test_tspKeepsStartAndVisitsAll():
+    """The solver starts at point 0 and visits each of 30 points exactly once."""
     distance = np.linalg.norm(np.random.default_rng(2).random((30, 2))[:, None] - np.random.default_rng(2).random((30, 2))[None], axis=2)
     order = tsp.solve(distance)
     assert order[0] == 0 and sorted(order) == list(range(30))
 
 
 def test_orderingsCoverTheSameProbability():
+    """All orderings of one tile set cover the same probability, and the TSP order is not longer than the selection order."""
     probability = su.exampleSkymap("banana", nside=64)
     telescope = tl.Telescope(3.0, 60.0, 1.0, 0.1)
     centers, _ = tl.greedyTiles(probability, 3.0, 10, candidateNside=16)
@@ -42,12 +46,14 @@ def test_orderingsCoverTheSameProbability():
 
 
 def test_slewTimeIsZeroWithoutMoveAndMonotonic():
+    """The slew time is 0 for no move and grows with the separation."""
     separations = np.array([0.0, 0.1, 1.0, 10.0])
     times = tl.slewTime(separations, 1.0, 0.1)
     assert times[0] == 0.0 and np.all(np.diff(times) > 0)
 
 
 def test_budgetPlansRespectTheBudgetAndAwareIsNotWorse():
+    """Both budgeted plans end inside the budget, and the slew-aware plan covers at least as much as the greedy one."""
     probability = su.exampleSkymap("banana", nside=64)
     telescope = tl.Telescope(1.0, 60.0, 1.0, 0.1)
     budget = 1800.0
@@ -58,12 +64,14 @@ def test_budgetPlansRespectTheBudgetAndAwareIsNotWorse():
 
 
 def test_figureOfMeritBudgetAndWeight():
+    """The figure of merit counts only the tiles inside the budget and applies the time weight."""
     times, added = np.array([10.0, 20.0, 30.0]), np.array([0.1, 0.2, 0.3])
     assert abs(tl.figureOfMerit(times, added, 25.0) - 0.3) < 1e-12
     assert abs(tl.figureOfMerit(times, added, 25.0, lambda t: 0.5 + 0 * t) - 0.15) < 1e-12
 
 
 def test_iteratedSearchNearExact():
+    """On 10 random sets of 13 points, the iterated search (100 iterations) is within 2% of the exact path."""
     rng = np.random.default_rng(3)
     for _ in range(10):
         points = rng.random((13, 2))
@@ -72,6 +80,7 @@ def test_iteratedSearchNearExact():
 
 
 def test_tilepyRankingOrders():
+    """tilepy's ranking with zero weights is the probability order, and both tilepy orderings are permutations of the tiles."""
     probability = su.exampleSkymap("banana", nside=64)
     centers, added = tl.greedyTiles(probability, 2.0, 12, candidateNside=16)
     assert list(tl.tilepyRankingOrder(centers, added, 0.0, 0.0)) == list(np.argsort(-added, kind="stable"))
@@ -80,6 +89,7 @@ def test_tilepyRankingOrders():
 
 
 def test_latencyOrdering():
+    """The latency search keeps the start, does not worsen the latency, is within 5% of brute force on 8 tiles, and with equal slews returns decreasing weight."""
     rng = np.random.default_rng(5)
     points = rng.random((8, 2))
     slew = np.linalg.norm(points[:, None] - points[None], axis=2)

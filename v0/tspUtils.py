@@ -1,8 +1,14 @@
 """Small travelling-salesman solvers for open paths with a fixed start: the order in which a telescope visits its tiles.
 
 About 30 points are typical, so these are the simple methods that are easy to explain and fast on one core: nearest neighbour,
-2-opt and Or-opt local search (Croes 1958; Or 1976), iterated local search on top of them (Lourenco et al. 2003), and exact Held-Karp dynamic programming up to 15 points as a reference.
-The path starts at point 0 and ends anywhere (an open path, not a cycle: the telescope does not need to come back).
+2-opt and Or-opt local search [croes1958, or1976], iterated local search on top of them [lourenco2003], and exact Held-Karp dynamic programming
+[heldkarp1962] up to 15 points as a reference. The path starts at point 0 and ends anywhere (an open path, not a cycle: the telescope does not need to come back).
+
+The travelling-salesman (TSP) objective of an open path is its length, L(π) = Σ_{k=1}^{n-1} D_{π(k-1), π(k)}, where
+- π is the visiting order, a permutation of the points 0 ... n-1 with π(0) = 0;
+- D_{i, j} is the cost of going from point i to point j, here a slew time in s (any symmetric matrix works).
+The minimum-latency (travelling repairman) objective, used when heavy tiles should come early, is in `latency`.
+
 Everything takes a symmetric distance (slew time) matrix. Numba compiles the loops, so a call costs microseconds to milliseconds.
 
 Naming: camelCase everywhere, no unit suffixes.
@@ -13,6 +19,7 @@ from numba import njit
 
 @njit(cache=True)
 def pathLength(distance, order):
+    """Length of the open path that visits the points in the given order, L = Σ_k D[order[k-1], order[k]], in the units of the distance matrix D."""
     total = 0.0
     for i in range(len(order) - 1):
         total += distance[order[i], order[i + 1]]
@@ -21,7 +28,7 @@ def pathLength(distance, order):
 
 @njit(cache=True)
 def nearestNeighbour(distance):
-    """Greedy path from point 0: always go to the closest unvisited point."""
+    """Nearest-neighbour path from point 0: always go to the closest unvisited point. Input: distance matrix, shape (n, n). Output: visiting order (n indices)."""
     count = distance.shape[0]
     order = np.empty(count, dtype=np.int64)
     visited = np.zeros(count, dtype=np.bool_)
@@ -39,7 +46,11 @@ def nearestNeighbour(distance):
 
 @njit(cache=True)
 def twoOpt(distance, order):
-    """Reverse segments while that shortens the open path. The first point stays fixed. Returns a new order."""
+    """2-opt local search [croes1958]: reverse a segment of the path whenever that shortens it, until no reversal helps. The first point stays fixed.
+
+    Reversing the segment from position i to j replaces the edges (π(i-1), π(i)) and (π(j), π(j+1)) by (π(i-1), π(j)) and (π(i), π(j+1)), with π the order;
+    for an open path the second pair is absent when j is the last position. Returns a new order; the input is not modified.
+    """
     order = order.copy()
     count = len(order)
     improved = True
@@ -59,9 +70,10 @@ def twoOpt(distance, order):
 
 @njit(cache=True)
 def orOpt(distance, order):
-    """Move segments of 1 to 3 points (either way round) elsewhere in the path while that shortens it. The first point stays fixed.
+    """Or-opt local search [or1976]: move a segment of 1 to 3 consecutive points (either way round) elsewhere in the path whenever that shortens it.
+    The first point stays fixed.
 
-    Each move is judged by the change of the few edges it touches, so a pass costs O(n^2) per segment length.
+    Each move is judged by the change of the few edges it touches, so a pass costs O(n²) per segment length. Returns a new order.
     """
     order = order.copy()
     count = len(order)
@@ -107,7 +119,7 @@ def orOpt(distance, order):
 
 @njit(cache=True)
 def localSearch(distance, order):
-    """2-opt and Or-opt until neither helps."""
+    """2-opt then Or-opt, repeated until neither shortens the path (a local optimum for both moves). Returns a new order."""
     while True:
         before = pathLength(distance, order)
         order = orOpt(distance, twoOpt(distance, order))
@@ -117,7 +129,11 @@ def localSearch(distance, order):
 
 @njit(cache=True)
 def _iterate(distance, order, iterations, seed):
-    """Iterated local search. The perturbation is a random segment exchange (double bridge on an open path): A B C D -> A C B D, A holding the start."""
+    """Iterated local search [lourenco2003]: perturb the current path, reoptimise it with localSearch, keep the result when it is shorter.
+
+    The perturbation is a random segment exchange (the double bridge on an open path): the path is cut at three random positions into A B C D and rebuilt as
+    A C B D, A holding the start. Inputs: distance matrix, starting order, number of perturbations, random seed. Output: the shortest order found.
+    """
     np.random.seed(seed)
     best = order
     bestLength = pathLength(distance, best)
@@ -136,8 +152,9 @@ def _iterate(distance, order, iterations, seed):
 
 
 def solve(distance, iterations=0, seed=0):
-    """Nearest neighbour, then 2-opt and Or-opt (iterations = 0), or iterated local search with that many random restarts of the
-    middle of the path (accept only improvements). For about 30 points a few hundred iterations are enough and cost a few ms."""
+    """Shortest open path from point 0, heuristic: nearest neighbour, then 2-opt and Or-opt (iterations = 0), then, when iterations > 0, iterated local search
+    with that many perturbations of the middle of the path (only improvements are accepted). For about 30 points a few hundred iterations are enough and cost a
+    few ms. Inputs: distance matrix (n, n), number of iterations, random seed. Output: visiting order (n indices, starting with 0)."""
     order = localSearch(distance, nearestNeighbour(distance))
     if iterations > 0 and len(order) > 4:
         order = _iterate(distance, order, iterations, seed)
@@ -145,7 +162,15 @@ def solve(distance, iterations=0, seed=0):
 
 
 def exact(distance):
-    """Held-Karp dynamic programming for the shortest open path from point 0. For at most 15 points (a reference to check the heuristics)."""
+    """Exact shortest open path from point 0 by Held-Karp dynamic programming [heldkarp1962], for at most 15 points (a reference to check the heuristics).
+
+    The recursion is C(S, j) = min_{i ∈ S \\ {j}} [C(S \\ {j}, i) + D_{i, j}], where
+    - S is a set of points other than 0 that the path has visited;
+    - j ∈ S is the last point of the path;
+    - C(S, j) is the length of the shortest path that starts at 0, visits exactly the points of S and ends at j, with C({j}, j) = D_{0, j};
+    - D_{i, j} is the distance from i to j.
+    The answer is min_j C(all, j). Cost: O(2ⁿ n²) time and O(2ⁿ n) memory. Output: visiting order (n indices, starting with 0).
+    """
     count = distance.shape[0]
     if count > 15:
         raise ValueError("exact solver is for at most 15 points")
@@ -180,10 +205,16 @@ def exact(distance):
 
 @njit(cache=True)
 def latency(slew, weights, order, exposure):
-    """Sum over the tiles of weight * (time at the end of its exposure), tiles visited in the given order (slew is the matrix of move times, exposure per tile).
+    """Probability-weighted latency of a visiting order, the objective of the minimum-latency (travelling repairman) problem.
 
-    This is the objective of the minimum-latency (travelling repairman) problem. Minimising it puts the heavy tiles early; with equal weights and no exposure it is
-    different from the shortest path of the travelling salesman: a short tour can visit a heavy tile last."""
+    The latency is modelled as Λ(π) = Σ_k w_{π(k)} T_k, where
+    - π is the visiting order;
+    - w_i is the weight of tile i, here the probability it adds (dimensionless);
+    - T_k is the time in s at the end of the k-th exposure, T_k = Σ_{m ≤ k} (τ + s_{π(m-1), π(m)}), with τ the exposure per tile in s and s the slew-time matrix
+      in s (no slew before the first tile).
+    Minimising it puts the heavy tiles early. It differs from the shortest path of the travelling salesman even with equal weights: a short tour can visit a heavy
+    tile last. Output: Λ in s (probability times seconds).
+    """
     total, clock = 0.0, 0.0
     for k in range(len(order)):
         if k > 0:
@@ -195,8 +226,9 @@ def latency(slew, weights, order, exposure):
 
 @njit(cache=True)
 def latencySearch(slew, weights, order, exposure):
-    """2-opt and Or-opt moves (segments of 1 to 3, either way round) while they lower the latency. The first tile stays fixed. Each move is judged by recomputing the
-    latency, which is O(n) for tens to a few hundred tiles."""
+    """Local search for the minimum-latency order: 2-opt reversals and Or-opt moves (segments of 1 to 3, either way round) applied while they lower the latency Λ
+    of `latency`. The first tile stays fixed. Each move is judged by recomputing Λ, which is O(n), fine for tens to a few hundred tiles.
+    Inputs: slew-time matrix (s), weights, starting order, exposure per tile (s). Output: the improved order."""
     order = order.copy()
     count = len(order)
     best = latency(slew, weights, order, exposure)

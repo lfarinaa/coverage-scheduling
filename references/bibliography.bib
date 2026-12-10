@@ -75,3 +75,59 @@
   url = {https://arxiv.org/abs/2601.18668},
   note = {Future work: Travelling Salesman style slew minimisation. The observation-planner paragraph (ranking, clustering) is in the ICRC/ADASS proceeding https://arxiv.org/abs/2508.07824}
 }
+
+% Algorithm references cited in v0/tspUtils.py and v0/tilingUtils.py (added 2026-12-10). Standard references, entered from their
+% publication data; no local copy yet (journal articles and a thesis), except lourenco2003, which is on arXiv.
+
+@article{croes1958,
+  title = {A Method for Solving Traveling-Salesman Problems},
+  author = {Croes, G. A.},
+  journal = {Operations Research},
+  volume = {6},
+  number = {6},
+  pages = {791--812},
+  year = {1958},
+  doi = {10.1287/opre.6.6.791},
+  note = {The 2-opt move}
+}
+
+@phdthesis{or1976,
+  title = {Traveling Salesman-Type Combinatorial Problems and Their Relation to the Logistics of Regional Blood Banking},
+  author = {Or, I.},
+  school = {Northwestern University},
+  year = {1976},
+  note = {The Or-opt move (segments of 1 to 3 points)}
+}
+
+@incollection{lourenco2003,
+  title = {Iterated Local Search},
+  author = {Louren{\c{c}}o, H. R. and Martin, O. C. and St{\"u}tzle, T.},
+  booktitle = {Handbook of Metaheuristics},
+  pages = {320--353},
+  publisher = {Springer},
+  year = {2003},
+  doi = {10.1007/0-306-48056-5_11},
+  url = {https://arxiv.org/abs/math/0102188}
+}
+
+@article{heldkarp1962,
+  title = {A Dynamic Programming Approach to Sequencing Problems},
+  author = {Held, M. and Karp, R. M.},
+  journal = {Journal of the Society for Industrial and Applied Mathematics},
+  volume = {10},
+  number = {1},
+  pages = {196--210},
+  year = {1962},
+  doi = {10.1137/0110015}
+}
+
+@article{nemhauser1978,
+  title = {An Analysis of Approximations for Maximizing Submodular Set Functions, I},
+  author = {Nemhauser, G. L. and Wolsey, L. A. and Fisher, M. L.},
+  journal = {Mathematical Programming},
+  volume = {14},
+  pages = {265--294},
+  year = {1978},
+  doi = {10.1007/BF01588971},
+  note = {Greedy maximum coverage reaches at least 1 - 1/e of the optimum}
+}

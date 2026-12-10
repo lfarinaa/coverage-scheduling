@@ -1,15 +1,23 @@
-"""Plot helpers for the notebooks: a flat lon-lat view of a HEALPix map with tiles and tours. Naming: camelCase, angles in degrees."""
+"""Plot helpers for the notebooks: a flat longitude-latitude view of a HEALPix map with tiles and tours. Naming: camelCase, angles in degrees."""
 import healpy as hp
 import numpy as np
 
 
 def toLonLat(vectors):
+    """Right ascension and declination in degrees of unit vectors.
+
+    Input: array of shape (n, 3) (or one vector). Output: a pair of arrays (α, δ), with α = atan2(y, x) wrapped to [0, 360) and δ = arcsin(z).
+    """
     vectors = np.atleast_2d(vectors)
     return np.degrees(np.arctan2(vectors[:, 1], vectors[:, 0])) % 360.0, np.degrees(np.arcsin(np.clip(vectors[:, 2], -1, 1)))
 
 
 def drawMap(axis, probability, extent=None, resolution=400, cmap="viridis"):
-    """Probability density (per deg^2) on a lon-lat image. extent = (lonMin, lonMax, latMin, latMax); the default is the full sky."""
+    """Draw the probability density of a HEALPix map, in probability per deg², as a longitude-latitude image on a matplotlib axis.
+
+    Inputs: the probability per pixel (summing to 1), extent = (lonMin, lonMax, latMin, latMax) in degrees (default: the full sky), the number of image
+    samples per side, and the colormap. The density is p_i · N / 41253 deg², where p_i is the probability of the pixel under each sample and N the number of pixels.
+    """
     lonMin, lonMax, latMin, latMax = extent or (0.0, 360.0, -90.0, 90.0)
     lon, lat = np.meshgrid(np.linspace(lonMin, lonMax, resolution), np.linspace(latMax, latMin, resolution))
     nside = hp.npix2nside(probability.size)
@@ -20,7 +28,11 @@ def drawMap(axis, probability, extent=None, resolution=400, cmap="viridis"):
 
 
 def drawTour(axis, centers, fieldOfViewRadius, color="w", label=None, circles=True):
-    """Tiles as circles (flat approximation, drawn with the cos(dec) stretch) and the visiting path as a line."""
+    """Draw a visiting path through tile centres (unit vectors, in visiting order) as a line, with the first tile marked by a red dot.
+
+    With circles=True, each tile is drawn as a circle of fieldOfViewRadius (deg), stretched by 1 / cos δ in right ascension (flat approximation,
+    the stretch capped at 1 / 0.05 near the poles).
+    """
     lon, lat = toLonLat(centers)
     axis.plot(lon, lat, "-", color=color, lw=0.8, label=label)
     axis.plot(lon[0], lat[0], "o", color="r", ms=5)
@@ -32,7 +44,8 @@ def drawTour(axis, centers, fieldOfViewRadius, color="w", label=None, circles=Tr
 
 
 def extentOf(probability, margin=5.0, credibility=0.99):
-    """Lon-lat box around the pixels that hold the given probability. Only for maps that do not cross RA = 0."""
+    """Longitude-latitude box (lonMin, lonMax, latMin, latMax), in degrees, around the pixels that hold the given fraction of the probability,
+    widened by margin degrees on every side. Only for maps that do not cross RA = 0."""
     nside = hp.npix2nside(probability.size)
     order = np.argsort(probability)[::-1]
     keep = order[:np.searchsorted(np.cumsum(probability[order]), credibility) + 1]
