@@ -72,6 +72,11 @@ def timedPlan(plannerName, probability, telescope, *arguments):
     """
     import time
     import tilingUtils
+    import tspUtils
+    # Compile the numba functions first, so the time measures the plan, not the compilation (a few seconds on the first call of a session).
+    tinyMatrix = np.ones((5, 5)) - np.eye(5)
+    tspUtils.solve(tinyMatrix, 10)
+    tspUtils.latencySearch(tinyMatrix, np.ones(5), np.arange(5), 1.0)
     start = time.perf_counter()
     result = getattr(tilingUtils, plannerName)(probability, telescope, *arguments)
     return result + (time.perf_counter() - start,)
