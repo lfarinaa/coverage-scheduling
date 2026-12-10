@@ -2,6 +2,27 @@
 
 Generated from the docstrings by `buildApiReference.py`; do not edit by hand. The user guide is [MANUAL.md](MANUAL.md).
 
+## `v0/plotStyle.py`
+
+Plot conventions of the project: one colour and line style per plan or ordering method, one colormap per quantity, used by every notebook and script.
+
+A reader can then identify a method across figures by its look alone. Line styles mark where a method comes from:
+- solid: tilepy's own rules (greedy order, its ranking and clustering reorderings), the baseline to beat;
+- dashed: the methods of this project (shortest path, slew-aware plan, joint choice);
+- dotted: naive references (raster scan, nearest neighbour).
+The table is repeated in docs/MANUAL.md, section "Plot conventions"; a change here is applied to every figure.
+
+### `styleOf(methodName)`
+
+Keyword arguments (color, linestyle) of matplotlib's plot and step for a method, looked up by its name or one of its older aliases.
+
+A name that starts with a known method (for example "tilepy ranking (alpha 1, beta 0.5)") takes that method's style. Raises KeyError for an unknown method,
+so a new method cannot be drawn without being given a style here first.
+
+### `applyDefaults()`
+
+Figure defaults shared by the notebooks: resolution and font size.
+
 ## `v0/plotUtils.py`
 
 Plot helpers for the notebooks: a flat longitude-latitude view of a HEALPix map with tiles and tours. Naming: camelCase, angles in degrees.
@@ -12,16 +33,16 @@ Right ascension and declination in degrees of unit vectors.
 
 Input: array of shape (n, 3) (or one vector). Output: a pair of arrays (α, δ), with α = atan2(y, x) wrapped to [0, 360) and δ = arcsin(z).
 
-### `drawMap(axis, probability, extent=None, resolution=400, cmap='viridis')`
+### `drawMap(axis, probability, extent=None, resolution=400, cmap=plotStyle.quantityColormaps['probability density'])`
 
 Draw the probability density of a HEALPix map, in probability per deg², as a longitude-latitude image on a matplotlib axis.
 
 Inputs: the probability per pixel (summing to 1), extent = (lonMin, lonMax, latMin, latMax) in degrees (default: the full sky), the number of image
-samples per side, and the colormap. The density is p_i · N / 41253 deg², where p_i is the probability of the pixel under each sample and N the number of pixels.
+samples per side, and the colormap. Returns the image, for a colorbar. The density is p_i · N / 41253 deg², where p_i is the probability of the pixel under each sample and N the number of pixels.
 
-### `drawTour(axis, centers, fieldOfViewRadius, color='w', label=None, circles=True)`
+### `drawTour(axis, centers, fieldOfViewRadius, color=plotStyle.tourOnMapColor, label=None, circles=True)`
 
-Draw a visiting path through tile centres (unit vectors, in visiting order) as a line, with the first tile marked by a red dot.
+Draw a visiting path through tile centres (unit vectors, in visiting order) as a line, with the first tile marked by a dot (colours from plotStyle).
 
 With circles=True, each tile is drawn as a circle of fieldOfViewRadius (deg), stretched by 1 / cos δ in right ascension (flat approximation,
 the stretch capped at 1 / 0.05 near the poles).
