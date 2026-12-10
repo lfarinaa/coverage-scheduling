@@ -6,7 +6,7 @@
 - [x] Replicate tilepy for the LST: tilepy itself run in `.venv` on the synthetic maps, v0's re-implementation agrees on every pointing.
 - [ ] Joint tile choice for the LST (+4 to 5%, tools/compareTilepy.py) as a proper module with visibility per slot, tested against tilepy's output; then a published CTA result (tile count and covered probability for a given map), with the same constraints
       (zenith, darkness) or a documented simplification.
-- [x] Executable notebook `v0/slewAwareTiling.ipynb` (built by `tools/buildNotebook.py`).
+- [x] Executable notebooks `v0/slewAwareTiling.ipynb` and `v0/athenaWfi.ipynb`, with plans cached by their inputs.
 - [ ] Show how much the TSP order gains over greedy order and over a snake raster, as a function of field of view, tile count and the
       ratio of slew to exposure time. Cumulative probability against time, not just the total.
 - [x] Orienteering selection, first version: gain per second from the current position, TSP reorder, refill (`slewAwarePlan`).
