@@ -8,8 +8,7 @@ telescope with a small field of view the slews matter.
 
 This module has:
 - the greedy selection (greedyTiles, and tilepyPlan with the slews paid inside a time budget);
-- the slew model (slewTime, Telescope) and the visiting orders of a fixed tile set (nearest neighbour, the tour of tspUtils, a snake raster, tilepy's own
-  reorderings for space observatories);
+- the slew model (slewTime, Telescope) and the visiting orders of a fixed tile set (nearest neighbour, the tour of tspUtils, a snake raster);
 - the plans that know about slews (slewAwarePlan) and the raster scan of the Athena papers (rasterPlan);
 - the figure of merit, covered probability inside a time budget.
 
@@ -214,56 +213,6 @@ def figureOfMerit(times, added, budget, timeWeight=None):
     keep = times <= budget
     weights = np.ones(keep.sum()) if timeWeight is None else timeWeight(times[keep])
     return float(np.sum(added[keep] * weights))
-
-
-def tilepyRankingOrder(centers, probabilities, alpha, beta):
-    """tilepy's own reordering for space observatories (Ranking_Space in tilepy/include/RankingObservationTimes.py, 3.0.8, used when doRank is set).
-
-    Start at the tile with the highest probability, then repeatedly take the remaining tile j that minimises the score
-        S_j = α d_j / max_r d_r - β p_j / max_r p_r,
-    where
-    - d_j is the distance in degrees from the last ranked tile to tile j, flat in (RA, Dec) with RA wrapped and without the cos(Dec) factor, as in tilepy;
-    - p_j is the probability of tile j;
-    - the maxima run over the remaining tiles r at that step;
-    - α and β are tilepy's dimensionless weights alphaR and betaR. α = β = 0 (the configuration default) keeps the probability order.
-    Only the order changes: the tiles stay those of the greedy selection. Output: array of tile indices in visiting order.
-    """
-    longitude = np.degrees(np.arctan2(centers[:, 1], centers[:, 0])) % 360.0
-    latitude = np.degrees(np.arcsin(np.clip(centers[:, 2], -1.0, 1.0)))
-    remaining = list(np.argsort(-probabilities, kind="stable"))
-    ranked = [remaining.pop(0)]
-    while remaining:
-        last = ranked[-1]
-        deltaLongitude = np.abs(longitude[remaining] - longitude[last])
-        distance = np.hypot(np.minimum(deltaLongitude, 360.0 - deltaLongitude), np.abs(latitude[remaining] - latitude[last]))
-        score = alpha * distance / max(distance.max(), 1e-300) - beta * probabilities[remaining] / max(probabilities[remaining].max(), 1e-300)
-        ranked.append(remaining.pop(int(np.argmin(score))))
-    return np.array(ranked)
-
-
-def tilepyClusterOrderFromCoordinates(longitude, latitude, probabilities, distanceThreshold=1.0):
-    """tilepy's clustering order (Ranking_Space_AI in tilepy 3.0.8), from coordinates in degrees.
-
-    Agglomerative clustering (scikit-learn defaults, Ward linkage) of the (RA, Dec) points with a distance threshold of 1.0 (tilepy's hard-coded value), then the
-    clusters in the order of their labels and, inside each cluster, the tiles by decreasing probability. The labels have no meaning on the sky, so the order of
-    the clusters is arbitrary and the start is not always the most probable tile. Pointings on a regular grid have equal distances, so the merge order depends on
-    rounding at the 1e-15 level: the same tiles read back from a text file can be labelled differently from the same tiles in memory.
-    Output: array of tile indices in visiting order.
-    """
-    from sklearn.cluster import AgglomerativeClustering
-    labels = AgglomerativeClustering(n_clusters=None, distance_threshold=distanceThreshold).fit_predict(np.stack([longitude, latitude], axis=1))
-    order = []
-    for label in sorted(set(labels)):
-        members = np.where(labels == label)[0]
-        order.extend(members[np.argsort(-probabilities[members], kind="stable")])
-    return np.array(order)
-
-
-def tilepyClusterOrder(centers, probabilities, distanceThreshold=1.0):
-    """tilepyClusterOrderFromCoordinates for tile centres given as unit vectors."""
-    longitude = np.degrees(np.arctan2(centers[:, 1], centers[:, 0])) % 360.0
-    latitude = np.degrees(np.arcsin(np.clip(centers[:, 2], -1.0, 1.0)))
-    return tilepyClusterOrderFromCoordinates(longitude, latitude, probabilities, distanceThreshold)
 
 
 def orderingsOfASet(probability, centers, telescope, solverIterations=100):

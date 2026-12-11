@@ -28,3 +28,9 @@ GOALS.local.md
 
 # Local working notes, not versioned
 FINDINGS.md
+
+# Third-party data (public GW sky maps): kept locally, not versioned
+references/data/
+
+# tilepy example configurations (LGPL-3.0-or-later, owned by tilepy): fetched by tools/fetchTilepyConfigs.sh, not versioned
+references/tilepy/
