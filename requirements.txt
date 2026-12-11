@@ -1,16 +1,21 @@
-# Versions the project was developed and tested with (the "astro" conda env). tilepy itself is NOT installed there: it would upgrade
-# astropy and scipy. It runs in a separate environment, .venv (see docs/MANUAL.md).
+# Main environment (Python 3.12), the versions the project was developed and tested with. tilepy is NOT installed here: it pins packages (setuptools,
+# astropy 8) that would change this environment; it runs in a separate virtual environment, see below and docs/MANUAL.md.
 numpy>=2.0
 scipy>=1.14
 healpy>=1.17
 numba>=0.60
 matplotlib>=3.9
-astropy>=6.1          # comparison scripts (coordinates, times)
-scikit-learn>=1.5     # tilepy's clustering order (tilingUtils.tilepyClusterOrder)
+astropy>=6.1          # coordinates and times
+pandas>=2.2           # notebook tables
+joblib>=1.4           # disk cache of long calculations (v0/cacheUtils.py)
+scikit-learn>=1.5
+python-dateutil>=2.9  # used by tileX (references/tileX), for the addendum
 pytest
-# The tilepy comparison environment (.venv) needs pandas<3 (tilepy 3.0.8 uses a removed argument) and numba.
-# Notebook and tooling
+# Notebooks and tooling
 jupyterlab
 nbconvert>=7.16
 nbclient>=0.10
 nbstripout>=0.9
+
+# tilepy environment (.venv):  python -m venv .venv && .venv/bin/pip install "tilepy==3.2.0" "pandas<3"
+# pandas<3: tilepy 3.2.0's Ranking_Space calls read_csv(delim_whitespace=True), which pandas 3 removed.

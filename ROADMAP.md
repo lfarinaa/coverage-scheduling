@@ -4,9 +4,12 @@
 - [x] tilepy-like greedy baseline, slew model, four orderings, open-path TSP solvers with an exact check.
 - [x] LST field of view from the tilepy configuration (2.5 deg radius, 20 min tiles, 4 runs). Athena X-IFU (5 arcmin) and WFI (40 x 40 arcmin) still to verify against the NewAthena papers.
 - [x] Replicate tilepy for the LST: tilepy itself run in `.venv` on the synthetic maps, v0's re-implementation agrees on every pointing.
-- [ ] Joint tile choice for the LST (+4 to 5%, tools/compareTilepy.py) as a proper module with visibility per slot, tested against tilepy's output, and shown in a
-      CTA notebook (the comparison with tilepy runs only as scripts today); then a published CTA result (tile count and covered probability for a given map), with the
-      same constraints (zenith, darkness) or a documented simplification. Benchmark on several event times and maps, not two.
+- [x] CTA benchmark of tilepy 3.2.0 itself on 10 public LVK maps and 13 start times, against joint choices of the tiles and of the slots (`v0/ctaUtils.py`,
+      `v0/ctaComparison.ipynb`); tilepy's output is the reference, none of its rules is re-implemented.
+- [ ] CTA: count the delay of later slots (a fading counterpart) and the LST's sensitivity against zenith angle in the score; compare with a published CTAO
+      result (tile count and covered probability for a given map); add the galaxy-catalogue (3D) mode.
+- [ ] Time to the first pointing: issue the first tile within about 1 s (tilepy's level) without losing the joint gain, for example by computing the joint choice
+      for the first slot on a coarse grid; build the candidate discs once per alert and reuse them across slots and telescopes.
 - [x] Executable notebooks `v0/slewAwareTiling.ipynb` and `v0/athenaWfi.ipynb`, with plans cached by their inputs.
 - [ ] Show how much the TSP order gains over greedy order and over a snake raster, as a function of field of view, tile count and the
       ratio of slew to exposure time. Cumulative probability against time, not just the total.
@@ -22,8 +25,9 @@
 - [ ] Revisits: a merger that predates the radiation by months to a year, a time-dependent probability map (the localisation grows with
       the source ageing and the instrument sensitivity changes), and a plan over many visits.
 - [ ] Speed: single core well below 1 s for the full plan, measured; consider a numba-free or C-portable version for on-board use.
+- [ ] Use established solvers instead of the hand-written ones where they meet the time budget: OR-Tools or LKH (elkai) for the tour, and a check of the joint
+      choices against an exact integer program (OR-Tools CP-SAT) on small cases.
 - [x] Check what tilepy offers beyond greedy: reordering only (nearest-neighbour-like ranking and clustering for space observatories), no TSP.
-- [x] Run tilepy's own ranking functions on the same tiles (`tools/runTilepyRanking.py`): identical order in 11 of 12 runs.
-- [x] Compare with the genetic algorithm of mseglar's tileX on the three metrics. Open: tileX seeded with tilepy's tiles (its intended use), larger populations, a vectorised fitness for speed.
+- [x] Compare with the genetic algorithm of tileX on the three metrics; redone on public maps where slews matter, also seeded with tilepy's plan (`v0/tspAddendum.ipynb`). Open: larger populations and longer runs, a vectorised fitness for speed.
 - [ ] Drop-in package: same inputs and outputs as tilepy's `PGWinFoV` (astropy Table of time, RA, Dec, PGW, ...), tested in a separate
       environment where tilepy is installed.

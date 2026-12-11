@@ -5,7 +5,7 @@ Every number in the code is a placeholder until a source is listed here. Bibliog
 
 | Input | Value now | Stands for | Source / status |
 |---|---|---|---|
-| LST field of view | 2.5 deg radius | Circular tile of tilepy (`FOV`) | tilepy `examples/config/FollowupParameters_LST.ini` (copy in `references/tilepy/`), same file: tile `duration` 20 min, `maxRuns` 4, `maxZenith` 70 deg. The LST is the CTA case to verify first. MST and SST are not needed for now |
+| LST field of view | 2.5 deg radius | Circular tile of tilepy (`FOV`) | tilepy `examples/config/FollowupParameters_LST.ini` (fetched by `tools/fetchTilepyConfigs.sh`), same file: tile `duration` 20 min, `maxRuns` 4, `maxZenith` 70 deg. The LST is the CTA case to verify first. MST and SST are not needed for now |
 | Athena X-IFU field of view | 5 arcmin equivalent diameter (0.0417 deg radius) | Small tile | [ronchini2022perspectives] Sect. 3.3, [carrera2021athenaMM]. Hexagonal-ish, the disc is an approximation |
 | Athena WFI field of view | 0.4 deg2 (40 x 40 arcmin, a square: the disc of tilepy is an approximation) | The tile of the GW search | [carrera2021athenaMM] Sect. 3.3.2, [ronchini2022perspectives] |
 | Athena search region | up to 10 deg2 (mosaic or raster), and sources better than 1 deg2 for direct pointing | The ROI the papers consider | Both papers: WFI mosaics of at most 10 deg2. The X-IFU is **not** used to tile a GW region: it needs about 2 arcmin and follows a counterpart found by WFI or a wide-field X-ray telescope [ronchini2022perspectives] |
@@ -20,11 +20,22 @@ Every number in the code is a placeholder until a source is listed here. Bibliog
 | Example map areas | 50, 1000, 5000 deg^2 (90%) | Compact, banana, ring events | Placeholder shapes, sizes typical of LVK ([singer2014lvk], to verify) |
 | Tile candidates | HEALPix centres: nside 32 by default (1.8 deg spacing), 64 for 0.5 deg tiles, 128 for the WFI (0.46 deg) | Where a tile may be centred | Placeholder (a spacing below the tile size); tilepy uses its own reduced nside (256 in the LST configuration) |
 
+## CTAO benchmark and addendum (v0/ctaComparison.ipynb, v0/tspAddendum.ipynb)
+
+| Input | Value | Stands for | Source / status |
+|---|---|---|---|
+| Sky maps | `bayestar.fits.gz` of S190425z, S190510g, S190814bv, S191216ap, S200115j, S200224ca, S230518h, S230529ay, S240422ed, S250206dm (90% areas 38 to 24000 deg²) | The rapid map an observatory receives first | Public LVK alerts, GraceDB [lvkPublicAlerts] |
+| LST configuration | `FollowupParameters_LST.ini` of tilepy 3.2.0, with `algorithm` = 2D | tilepy's own LST setup (FOV 2.5 deg, 20 min, 4 runs, zenith 70 deg, minProbcut 0.02) | tilepy examples at the tag v3.2.0 (`tools/fetchTilepyConfigs.sh`, not versioned) |
+| Start times | each map's trigger time, and 19:00 UTC on the 12 new-moon dates of 2026 | Samples of which part of the sky is up in a dark night | New moons computed with astropy [usnoMoonPhases]; 19:00 UTC: Placeholder (before dusk all year at La Palma) |
+| Joint search | coordinate ascent from tilepy's tiles plus 5 perturbations | A lower bound of the best joint choice | Placeholder effort; one ascent already reaches the best value in most cases (notebook) |
+| Addendum telescope | discs of 0.5 deg, 60 s per pointing, 1 deg/s cruise, 0.1 deg/s² acceleration, 1 h budget | A telescope whose slews take a real share of the time | Placeholder (as in `slewAwareTiling.ipynb`). tilepy is run for it with the LST site and visibility, FOV 0.5 deg, 1 min slots, 90 runs and minProbcut 0 (`tools/runTilepySmallFov.py`) |
+| tileX settings | 20 plans, 30 generations, its default operators and fitness, minimum altitude 20 deg | tileX's GA within minutes on one core | tileX v0.1.0 defaults [seglar2025tilex], except the minimum altitude (tilepy's zenith cut, for all methods); budget: Placeholder |
+
 ## tilepy inputs relevant to ordering
 
 | Input | Default | Meaning | Source |
 |---|---|---|---|
-| `doRank` | false | Switch on the observation planner (reordering) for space observatories | tilepy 3.0.8, `ObservationScheduler.py` |
+| `doRank` | false | Switch on the observation planner (reordering) for space observatories | tilepy 3.2.0, `ObservationScheduler.py` |
 | `alphaR`, `betaR` | 0, 0 | Weights of distance and probability in `Ranking_Space`; 0, 0 keeps the probability order | `RankingObservationTimes.py` |
 | clustering threshold | 1.0 deg | Hard-coded in `Ranking_Space_AI` | same |
 

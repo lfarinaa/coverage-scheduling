@@ -1,30 +1,85 @@
-# UberTilepy: API reference
+# coverage-scheduling: API reference
 
 Generated from the docstrings by `buildApiReference.py`; do not edit by hand. The user guide is [MANUAL.md](MANUAL.md).
 
+## `v0/addendumUtils.py`
+
+The comparison of the addendum notebook (v0/tspAddendum.ipynb). For a telescope whose slews take a real share of the time, it compares on public sky maps
+tilepy's greedy plan and tilepy's own reordering (both from tilepy itself, tools/runTilepySmallFov.py), a shortest-path reordering of the same tiles, v0's
+slew-aware plan and tileX's genetic algorithm.
+
+Every method plans pointings of a slew-limited telescope inside the same time budget, and every plan is timed and scored the same way: the pointings are
+visited in the method's order, each starting when the previous exposure has ended and the slew to it is done (tilingUtils.timeline), and the score is the
+probability of the union of the discs of the pointings that end inside the budget and are above 20 deg of altitude at La Palma (tileXUtils.scorePlan).
+tileX chooses start times itself, with gaps of 10 to 30 s whatever the slew; here its pointings keep its order but get the same timing as the others.
+The telescope is a placeholder where the slews matter: discs of 0.5 deg radius, 60 s per pointing, a cruise speed of 1 deg/s and an acceleration of 0.1 deg/s².
+Units: angles in degrees, times in s. Naming: camelCase, no unit suffixes.
+
+### `readRingMap(path, nside=256)`
+
+A HEALPix sky map file as probability per pixel in RING ordering at the given resolution (healpy reads any ordering and returns RING), summing to 1.
+
+### `darkStartWithMapHigh(probability, dates, location=laPalma, sunAltitude=-18.0, altitude=40.0, step=900.0)`
+
+Start time (timezone-aware UTC datetime) in the dark time of the given nights when the most probability is above `altitude` degrees.
+
+For each date the night from 18:00 to 08:00 UTC the next morning is scanned in steps of `step` s; a time counts when the Sun is below sunAltitude degrees
+(astronomical darkness at -18 deg). Output: (best start, probability above the altitude then).
+
+### `visiblePart(probability, moment, location=laPalma, cut=minimumAltitude)`
+
+The map with the pixels below `cut` degrees of altitude at `moment` set to zero (not renormalised): what a planner without a visibility model should
+be given, so that it does not choose tiles below the horizon cut. Over a 1 h plan the sky turns by 15 deg, so tiles near the cut can still set.
+
+### `startOffsets(times, exposure)`
+
+Start of each exposure in s from the plan start, from the ends of the exposures (tilingUtils.timeline).
+
+### `tilepyMethods(tilepyRun, telescope=slewLimited)`
+
+The plans built from tilepy's own output (tools/runTilepySmallFov.py): tilepy's greedy tiles in its order, the same tiles in tilepy's Ranking_Space
+order, and the same tiles in the order of the shortest open path (tspUtils.solve). Only the tiles of tilepy's plan that fit in the budget once slews are
+paid are kept. Input: the loaded tilepy.npz. Output: dictionary name -> plan (RA, Dec in degrees, start offsets in s, wall times to the first pointing
+and in all in s, tilepy's for its plans).
+
+### `slewAwareMethod(probability, telescope=slewLimited, candidateNside=128)`
+
+v0's slew-aware plan (tilingUtils.slewAwarePlan) within the budget, as a plan in the format of tilepyMethods. Its first pointing is the candidate with
+the largest probability, known once the candidate gains exist.
+
+### `tileXPlan(probability, geneCount, nightStartIso, populationSize, generations, seedPlan=None, seed=0, telescope=slewLimited, candidateNside=128)`
+
+tileX's GA on the candidates of the 90% region (pixel centres of candidateNside), as a plan in the same format as v0Methods, cached by its inputs.
+
+The GA chooses its own start times (kept as tileXOffsets, s from nightStartIso); offsets are the common timing of its pointings in its order. Its first
+pointing is known only when the run ends (the plan is the whole chromosome), so firstSeconds equals the total wall time. Also returns the best fitness
+per generation (tileX's own score).
+
+### `scoreAll(probability, plans, nightStart, budget, telescope=slewLimited)`
+
+The common score of every plan (tileXUtils.scorePlan) within the budget, plus its slew time in s (constant speed between consecutive pointings).
+
 ## `v0/cacheUtils.py`
 
-A disk cache for the plans the notebooks compute, so that rerunning a notebook or restyling a figure does not recompute what is already known.
+A disk cache for the long calculations of the notebooks, built on joblib.Memory, so that rerunning a notebook or restyling a figure does not recompute
+what is already known.
 
-Results are stored in cache/ at the repository root (git-ignored), one file per call. The key is a hash of the cached function's name, the code of
-the physics modules (skymapUtils, tilingUtils, tspUtils and the module of the function, each without docstrings and comments) and the arguments
-(arrays by content, anything else by its pickle). A change to any of that code or to any argument gives a new key; delete the folder to clear the cache.
-
-### `fingerprint(value)`
-
-Bytes that identify an argument: arrays by dtype, shape and contents, lists, tuples and dictionaries item by item, anything else by its pickle.
+joblib stores each call in cache/ at the repository root (git-ignored), keyed by the function, its source code and its arguments (arrays by content). It does
+not notice changes in the helpers a function calls, so `cached` adds one argument to the key: a fingerprint of the code of the physics modules (skymapUtils,
+tilingUtils, tspUtils, ctaUtils, addendumUtils, tileXUtils, each without docstrings and comments) and of the cached function's own file. Changing any of that
+code recomputes; editing a docstring or a comment does not. Delete cache/ to start afresh.
 
 ### `codeFingerprint(path)`
 
-Bytes that identify the code of a Python file but not its documentation: the dump of its syntax tree with every docstring removed
-(comments are not in the tree), so editing a docstring or a comment keeps the cached results.
+SHA-256 of the code of a Python file without its docstrings and comments: the dump of its syntax tree with every docstring removed (comments are not
+in the tree), so that editing documentation keeps the cached results.
 
 ### `cached(function)`
 
-Decorator that stores function(*arguments, **keywords) on disk and reads it back when the same call is made again with the same code.
+Decorator: function(*arguments, **keywords) is stored by joblib.Memory and read back when the same call is made again with the same code.
 
-The key covers the function's name, the code of its own file and of the physics modules (codeFingerprint), and the arguments (fingerprint).
-It does not cover data read from disk inside the function or global state such as random seeds set outside it.
+The joblib key covers the function's source and its arguments; the fingerprint of the physics modules and of the function's own file (codeFingerprint) is
+passed as an extra argument so that changes in the helpers it calls also recompute. It does not cover data read from disk inside the function.
 
 ### `timedPlan(plannerName, probability, telescope, *arguments)`
 
@@ -34,14 +89,161 @@ Inputs: the map (probability per pixel), the Telescope, and the planner's remain
 Output: (centres, time at the end of each exposure in s, probability added by each tile, compute time in s). A result read from the cache carries the
 compute time of the run that made it.
 
+## `v0/ctaUtils.py`
+
+Tile choice for a ground telescope with fixed observation slots (the CTAO LST case of tilepy): joint choices of the tiles, and of the slots and tiles,
+compared with tilepy's own schedule.
+
+tilepy's 2D scheduler (PGWinFoV in tilepy 3.2.0, [seglararroyo2024tilepy]) is run by tools/runTilepyBenchmark.py, which saves its pointings, the maps as tilepy
+regrids them, the night's slots and tilepy's own zenith-cut test of each slot. tilepy works slot by slot through the dark time and, in each slot, takes the
+candidate centre (a pixel of its 90% region on the nside 256 grid, above the zenith cut) whose disc covers the most probability not yet covered: greedy maximum
+coverage, one slot at a time. This module does not re-implement that rule; it takes tilepy's output as the reference and adds:
+- the joint choice of one tile per slot on tilepy's slots (jointPlan), and of the slots too (freeSlotPlan), both maximising the probability of the union;
+- the scoring of any set of tiles on tilepy's high-resolution grid, checked against the probabilities tilepy prints for its own tiles.
+
+Every candidate disc is stored as a row of a sparse matrix over the high-resolution pixels, so the gains of all candidates are one sparse matrix-vector product.
+Visibility of a candidate at a slot (centre above 90 - maxZenith degrees of altitude, tilepy's constraint) is computed with astropy.
+Units: angles in degrees, times as UTC strings or astropy Time, probabilities per pixel summing to 1. Naming: camelCase, no unit suffixes.
+
+### class `SlotProblem()`
+
+One tilepy case: the maps as tilepy uses them, the candidate tiles, their discs, and their visibility at every dark slot.
+
+Built from the tilepy.npz written by tools/runTilepyBenchmark.py. Attributes:
+- reduced, highResolution: probability per pixel on the reduced (nside 256) and high-resolution (nside 512) grids, in tilepy's ordering (isNested);
+- slots: start times (UTC strings) of all dark slots of the night; tilepySlots, tilepyRa, tilepyDec, tilepyProbability: tilepy's own pointings;
+- candidateRa, candidateDec (deg), candidatePixel (index on the reduced grid): the centres of the 90% region, in tilepy's order;
+- discs: sparse matrix (candidates x high-resolution pixels), 1 where the pixel is inside the candidate's disc of radius fieldOfViewRadius;
+- visible(slot): the candidates above the zenith cut at a slot, computed on demand; slotOpen(slot): tilepy's own zenith-cut test of the slot (saved by the runner);
+- tilepyTiles, tilepySlotIndices: tilepy's pointings as candidate indices and slot indices;
+- setupSeconds: wall time to load the case and build the discs.
+
+#### `SlotProblem.__init__(self, path)`
+
+Load a case from its tilepy.npz path and build the candidates, discs and visibility.
+
+#### `SlotProblem.visible(self, slotIndex)`
+
+Indices of the candidates above the zenith cut at the start of slot slotIndex (computed once per slot, then kept).
+
+#### `SlotProblem.isVisible(self, slotIndex, candidate)`
+
+True when the candidate is above the zenith cut at the start of slot slotIndex.
+
+#### `SlotProblem.slotOpen(self, slotIndex)`
+
+tilepy's ZenithAngleCut test for slot slotIndex, as tilepy computed it: the probability above the zenith cut, on the reduced map, reaches minProbcut.
+
+#### `SlotProblem.discPixels(self, candidate)`
+
+High-resolution pixel indices inside the disc of one candidate.
+
+#### `SlotProblem.coverage(self, choice)`
+
+Probability of the union of the discs of the chosen candidates (indices), on the high-resolution grid: Σ_i p_i [pixel i in at least one disc].
+
+#### `SlotProblem.addedInOrder(self, choice)`
+
+Probability each chosen candidate adds, in the given order, not counting what earlier ones covered.
+
+### `discMatrix(vectors, nside, radius, isNested)`
+
+Sparse CSR matrix (len(vectors) x 12 nside²) with a 1 for every pixel inside the disc of angular radius `radius` (deg) around each unit vector.
+
+### `slotTime(slot)`
+
+astropy Time (UTC) of a slot start given as an ISO string, with or without a fraction of a second and a time zone.
+
+### `aboveZenithCut(ra, dec, slots, location, maxZenith)`
+
+Boolean array (slots x points): True when the point (RA, Dec in degrees) is above an altitude of 90 - maxZenith degrees at the slot's start time.
+
+### `jointPlan(problem, slotIndices, startChoice, fixedFirst=False, restarts=20, seed=0, timeBudget=None)`
+
+Joint choice of one tile per slot (the given slots) that maximises the probability of the union of their discs, each tile visible at its slot.
+
+Coordinate ascent: for each slot in turn, replace its tile by the visible candidate that adds most to the union of the other slots' tiles,
+    j_s = arg max_{j visible at s} Σ_i p_i [i in disc j] [i not in any disc of the other slots],
+where p_i is the probability of high-resolution pixel i, [·] the indicator function and arg max the candidate that maximises the sum; repeat until no slot
+changes. Every step can only raise the union, so it ends at a local optimum. It runs from startChoice (tilepy's tiles), then from perturbations of the best
+plan found (one or two slots moved to a random visible candidate whose disc holds probability), `restarts` times in all, and keeps the best (iterated local
+search). With fixedFirst=True the first slot keeps its start tile (a first pointing already committed). timeBudget (s), if given, stops the restarts once
+it is spent. Returns (candidate indices, one per slot, in slot order; their union probability; seconds).
+
+### `frontLoaded(problem, slotIndices, choice, fixedFirst=False)`
+
+The same tiles, reassigned to the same slots so that probability arrives as early as possible: among the assignments that keep every tile visible
+at its slot, the one with the largest cumulative probability after the first slot, then after the second, and so on (lexicographic order).
+With fixedFirst=True the first tile stays in the first slot. Returns the reassigned candidate indices, one per slot. Tries all n! assignments (n ≤ 6).
+
+### `benchmarkCases(mapFolder, startHour='19:00:00', largeArea=5000.0)`
+
+The list of benchmark cases: every public sky map of mapFolder (files <event>_bayestar.fits.gz) at its real trigger time and on the evening of each
+2026 new moon at startHour UTC (tilepy then takes the dark slots of the first night after it). The sky map is the same at every date; only which part of
+the sky is up at night changes, so the dates sample the visibility. Maps whose 90% area exceeds largeArea (deg²) are run at their trigger time only: no
+tile of the LST reaches tilepy's minProbcut on them, and tilepy takes many minutes per case there (it evaluates about 10^5 candidate discs per slot).
+Output: list of dictionaries {"name", "map", "startTime", "event", "kind"} (kind is "trigger" or "newMoon"), with map paths as given.
+
+### `credibleAreaOfFile(mapPath, credibility=0.9)`
+
+90% credible area in deg² of a HEALPix sky map file (first column, any ordering): the smallest number of pixels holding that probability, times the pixel area.
+
+### `writeCases(cases, path)`
+
+Write the cases as the JSON list that tools/runTilepyBenchmark.py reads.
+
+### `analyseCase(path, restarts=5)`
+
+Every number the CTAO comparison needs for one case (a tilepy.npz written by tools/runTilepyBenchmark.py).
+
+Output: a dictionary with
+- tilepy: its version, slots, pointings and probabilities, its wall time for the whole plan and for the first pointing alone (s);
+- scoringCheck: the largest difference between the probability v0's scoring gives each of tilepy's tiles (in tilepy's order, overlaps charged to the later
+  tile) and the probability tilepy prints for it (4 decimals): a check that both count the same pixels;
+- tilepyUnion: probability of the union of tilepy's tiles on the high-resolution grid, and tilepyAdded per tile;
+- joint: the joint choice on tilepy's slots after one ascent from tilepy's tiles and after `restarts` perturbations, reassigned to the slots so that
+  probability arrives early (frontLoaded), the probability each adds per slot, and the compute times;
+- jointFirstFixed: the joint choice with tilepy's first tile committed (the first pointing issued at once, the rest optimised afterwards);
+- freeSlot: the joint choice of the slots and the tiles (freeSlotPlan), with its slots, the probability each tile adds, and how many minutes later its first
+  slot and its slots on average come than tilepy's; freeSlotFirstFixed: the same with tilepy's first slot and tile committed;
+- setupSeconds: v0's time to load the case and build the candidate discs.
+Cases where tilepy accepts no tile return the tilepy part only (no tile reached minProbcut).
+
+### `fileHash(path)`
+
+SHA-256 of a file's bytes, so that a cached analysis is redone when its input file changes.
+
+### `analyseCaseCached(path, restarts=5)`
+
+analyseCase, cached in cache/ by the content of the case file, the number of restarts and the code of v0 (cacheUtils).
+
+### `freeSlotPlan(problem, slotCount, startSlots, startChoice, restarts=5, seed=0, fixedFirst=False)`
+
+Joint choice of both the slots and the tiles: slotCount distinct slots among all the night's open slots (tilepy's zenith-cut test passes), one visible
+tile in each, maximising the probability of the union of the tiles.
+
+Coordinate ascent over (slot, tile) pairs: for each position in turn, replace its pair by the best pair over every open slot not used by the other positions,
+    (s, j) = arg max_{s open and unused, j visible at s} Σ_i p_i [i in disc j] [i not in any disc of the other positions],
+with the notation of jointPlan; repeat until no position changes, from tilepy's slots and tiles and from `restarts` perturbations of the best plan (one
+position moved to a random open slot and a random visible tile weighted by its disc probability). The plan may use later slots than tilepy's, which delays
+the observations: the covered probability does not count that cost. With fixedFirst=True the first slot and its tile stay as given (tilepy's first pointing
+issued at once) and only the other positions move, among the slots after it. Returns (slot indices sorted in time, their tiles, union probability, seconds).
+
+### Helpers
+
+#### `_cachedAnalysis(path, contentHash, restarts)`
+
+The cached call behind analyseCaseCached; contentHash only enters the cache key.
+
 ## `v0/plotStyle.py`
 
 Plot conventions of the project: one colour and line style per plan or ordering method, one colormap per quantity, used by every notebook and script.
 
 A reader can then identify a method across figures by its look alone. Line styles mark where a method comes from:
-- solid: tilepy's own rules (greedy order, its ranking and clustering reorderings), the baseline to beat;
+- solid: tilepy's own plans (its greedy order and its ranking), the baseline to beat;
 - dashed: the methods of this project (shortest path, slew-aware plan, joint choice);
-- dotted: naive references (raster scan, nearest neighbour).
+- dotted: naive references (raster scan, nearest neighbour);
+- dash-dotted: other published planners (tileX's genetic algorithm).
 The table is repeated in docs/MANUAL.md, section "Plot conventions"; a change here is applied to every figure.
 
 ### `styleOf(methodName)`
@@ -83,6 +285,29 @@ the stretch capped at 1 / 0.05 near the poles).
 
 Longitude-latitude box (lonMin, lonMax, latMin, latMax), in degrees, around the pixels that hold the given fraction of the probability,
 widened by margin degrees on every side. Only for maps that do not cross RA = 0.
+
+### `drawSlotPlan(axis, probability, extent, tiles, added, altitudeGrid, radius, title, cutAltitude=20.0)`
+
+Draw one plan of the CTAO comparison: the probability map, each tile as a circle of `radius` degrees numbered by its slot, and the zenith-cut line
+(altitude cutAltitude degrees) at the start of each slot, dashed, in the colour of that slot's tile. Inputs: the RING map, the extent (deg), the tiles as
+(RA, Dec) pairs in slot order, the probability each adds, the output of ctaUtils.altitudeGrids, and a title. RA increases to the left. Returns the image.
+
+### `altitudeGrids(extent, slotTimes, location, shape=(200, 300))`
+
+Altitude in degrees over a longitude-latitude grid at each slot start, for drawing the zenith-cut line of every slot.
+
+Inputs: extent = (lonMin, lonMax, latMin, latMax) in degrees, slot times (ISO strings), the site, the grid shape (rows, columns).
+Output: (longitude grid, latitude grid, list of altitude grids, one per slot), all in degrees.
+
+### `ringOrdered(problem)`
+
+The high-resolution map of a SlotProblem in RING ordering, for drawing with plotUtils.
+
+### Helpers
+
+#### `_slotTime(slot)`
+
+astropy Time (UTC) of a slot start given as an ISO string, with or without a fraction of a second and a time zone.
 
 ## `v0/skymapUtils.py`
 
@@ -191,6 +416,57 @@ Unnormalised product of ring densities, Π_k ringDensityFromGeometry, with every
 
 Inputs: one (θ, φ) geometry per ring and the ring dictionaries (keyword arguments of ringDensity). Output: array over the pixels.
 
+## `v0/tileXUtils.py`
+
+Runs the genetic algorithm (GA) of tileX [seglar2025tilex] (https://github.com/mseglar/tileX, v0.1.0, cloned to references/tileX, not versioned) and scores
+any plan with one common metric, for the comparison of the addendum notebook (v0/tspAddendum.ipynb).
+
+tileX represents a plan as a chromosome: a list of genes, each a pointing (RA, Dec), a start time and an exposure. Its fitness rewards the probability in a disc
+around each pointing, weighted by exp(-t / 2 h) with t the time since the start of the night, and subtracts penalties for slews (1e-3 per second at 2 deg/s),
+airmass above 2.5, overlap in time between genes, and pointings below its minimum altitude (50 each). Evolution keeps the best 40% of the plans, two of them
+unchanged (elitism), and breeds the rest by one-point crossover and mutations of ±0.2 deg in RA or Dec or ±60 s in start time. All of that is tileX's own code;
+this module only builds the initial plans, runs the loop and times it.
+
+The common metric is the one of v0 (tilingUtils.figureOfMerit): the probability of the union of the discs of the pointings that are above the altitude cut at
+their start time, with no double counting, inside a time budget measured from the start of the plan.
+Units: angles in degrees, times in s or as timezone-aware datetimes. Naming: camelCase, no unit suffixes.
+
+### `tileXModules(minimumAltitude)`
+
+Import tileX and set its minimum altitude (deg) without editing its files: tileX hard-codes 35 deg in is_visible, the comparison uses tilepy's
+zenith cut of 70 deg (20 deg of altitude) for every method. Returns (evolve_population, compute_fitness).
+
+### `gene(ra, dec, startTime, exposure, identifier)`
+
+One tileX gene: a pointing in degrees, its start time (timezone-aware datetime) and exposure in s, in tileX's dictionary format.
+
+### `sequentialChromosome(ra, dec, nightStart, exposure, gapRange=(10.0, 30.0), jitter=60.0)`
+
+A chromosome visiting the given pointings in order, as tileX's make_chromosome_from_tiles builds one: each start is the previous end plus a random gap
+(gapRange, s), the first start is jittered by up to `jitter` s. Uses Python's random module, as tileX does.
+
+### `runGeneticAlgorithm(probability, radius, candidateRa, candidateDec, geneCount, nightStart, location, exposure, populationSize, generations, seedPlan=None, seed=0, minimumAltitude=20.0)`
+
+Run tileX's GA and return (best chromosome, best fitness per generation, wall time in s).
+
+The initial population is made of plans of geneCount pointings drawn at random from the candidates (tileX's make_population), or, when seedPlan = (ra, dec)
+is given, of copies of that plan in its order with tileX's mutation applied to all but the first copy (the use the tileX slides describe: seeding with
+tilepy's pointings). probability is a RING-ordered HEALPix map (tileX reads it with nest=False); radius is the disc radius in degrees.
+
+### `altitudes(ra, dec, times, location)`
+
+Altitude in degrees of each pointing (RA, Dec in degrees) at its own time (astropy Time or datetimes).
+
+### `scorePlan(probability, radius, ra, dec, startOffsets, exposure, location, planStart, budget, minimumAltitude=20.0)`
+
+The common metric of a plan: covered probability within the budget, counting only pointings above the altitude cut at their start.
+
+Inputs: the RING map, the disc radius (deg), the pointings (RA, Dec in degrees, in time order), their start times as offsets in s from planStart (a datetime),
+the exposure per pointing (s), the site, the budget (s, from planStart) and the altitude cut (deg).
+The covered probability is modelled as Σ_i p_i [pixel i in the disc of at least one pointing k with T_k ≤ B and altitude_k > cut], where p_i is the probability
+of pixel i, T_k the end of the k-th exposure (offset plus exposure), B the budget and [·] the indicator function.
+Output: dictionary with the covered probability, the number of pointings inside the budget, how many of those are below the cut, and the plan duration (s).
+
 ## `v0/tilingUtils.py`
 
 Tile selection, slew model, visiting orders and time-budgeted plans for a pointed telescope with a circular or square field of view.
@@ -203,8 +479,7 @@ telescope with a small field of view the slews matter.
 
 This module has:
 - the greedy selection (greedyTiles, and tilepyPlan with the slews paid inside a time budget);
-- the slew model (slewTime, Telescope) and the visiting orders of a fixed tile set (nearest neighbour, the tour of tspUtils, a snake raster, tilepy's own
-  reorderings for space observatories);
+- the slew model (slewTime, Telescope) and the visiting orders of a fixed tile set (nearest neighbour, the tour of tspUtils, a snake raster);
 - the plans that know about slews (slewAwarePlan) and the raster scan of the Athena papers (rasterPlan);
 - the figure of merit, covered probability inside a time budget.
 
@@ -318,33 +593,6 @@ The figure of merit is modelled as F = Σ_k [T_k ≤ B] · w(T_k) · ΔP_k, wher
 - w(t) is timeWeight, a dimensionless weight between 0 and 1 of the time t in s (for example the fading of a transient, w(t) = exp(-t / t_decay));
   without it w is 1 and F is the plain covered probability.
 Other figures of merit start from the same (times, added) pair.
-
-### `tilepyRankingOrder(centers, probabilities, alpha, beta)`
-
-tilepy's own reordering for space observatories (Ranking_Space in tilepy/include/RankingObservationTimes.py, 3.0.8, used when doRank is set).
-
-Start at the tile with the highest probability, then repeatedly take the remaining tile j that minimises the score
-    S_j = α d_j / max_r d_r - β p_j / max_r p_r,
-where
-- d_j is the distance in degrees from the last ranked tile to tile j, flat in (RA, Dec) with RA wrapped and without the cos(Dec) factor, as in tilepy;
-- p_j is the probability of tile j;
-- the maxima run over the remaining tiles r at that step;
-- α and β are tilepy's dimensionless weights alphaR and betaR. α = β = 0 (the configuration default) keeps the probability order.
-Only the order changes: the tiles stay those of the greedy selection. Output: array of tile indices in visiting order.
-
-### `tilepyClusterOrderFromCoordinates(longitude, latitude, probabilities, distanceThreshold=1.0)`
-
-tilepy's clustering order (Ranking_Space_AI in tilepy 3.0.8), from coordinates in degrees.
-
-Agglomerative clustering (scikit-learn defaults, Ward linkage) of the (RA, Dec) points with a distance threshold of 1.0 (tilepy's hard-coded value), then the
-clusters in the order of their labels and, inside each cluster, the tiles by decreasing probability. The labels have no meaning on the sky, so the order of
-the clusters is arbitrary and the start is not always the most probable tile. Pointings on a regular grid have equal distances, so the merge order depends on
-rounding at the 1e-15 level: the same tiles read back from a text file can be labelled differently from the same tiles in memory.
-Output: array of tile indices in visiting order.
-
-### `tilepyClusterOrder(centers, probabilities, distanceThreshold=1.0)`
-
-tilepyClusterOrderFromCoordinates for tile centres given as unit vectors.
 
 ### `orderingsOfASet(probability, centers, telescope, solverIterations=100)`
 
@@ -476,6 +724,21 @@ Iterated local search [lourenco2003]: perturb the current path, reoptimise it wi
 The perturbation is a random segment exchange (the double bridge on an open path): the path is cut at three random positions into A B C D and rebuilt as
 A C B D, A holding the start. Inputs: distance matrix, starting order, number of perturbations, random seed. Output: the shortest order found.
 
+## `tools/analyseBenchmark.py`
+
+Analyses every tilepy benchmark case (output/benchmark/*/tilepy.npz) with v0/ctaUtils.analyseCaseCached, in parallel, filling cache/ so that the
+notebook v0/ctaComparison.ipynb only reads the results. Run in the main environment from the repository root:
+    python tools/analyseBenchmark.py [processes]
+Three processes by default: a large case holds about 1 GB of disc matrices.
+
+### `analyse(path)`
+
+Analyse one case and return its name, wall time in s, and either 'ok' or the error text.
+
+### `main()`
+
+Analyse all cases found, printing one line per case as it finishes.
+
 ## `tools/checkCommitTrailers.py`
 
 Checks commit messages against the rules for crediting AI assistance (the standard of the mplhep package and of the Linux kernel, Documentation/process/coding-assistants.rst):
@@ -497,45 +760,6 @@ The rules a commit message breaks, as a list of sentences (empty if it follows t
 
 Command line: check one message file (--message) or every commit of a range (--range); exit code 1 when a rule is broken.
 
-## `tools/compareTileX.py`
-
-Compares v0 with the genetic algorithm of tileX (https://github.com/mseglar/tileX, v0.1.0, cloned to references/tileX, not versioned) on the same problem.
-
-Three numbers per method: time to the first pointing, total running time (both wall clock, one core), and the covered probability of the final plan,
-evaluated the same way for all (union of the discs, no double counting, at the pointings that are above 20 deg of altitude at their start time: tilepy's zenith cut of 70 deg).
-Run in the astro environment from the repository root:
-    python tools/compareTileX.py A      # LST configuration of tilepy: 4 tiles of 2.5 deg radius, 20 min each
-    python tools/compareTileX.py B      # small field of view: 30 tiles of 0.5 deg radius, 60 s each, slews paid
-The GA is tileX's own code (population, mutate, crossover, evolve_population, compute_fitness) with its default operators and fitness weights; the candidate tiles it
-chooses from are the pixels of the nside-32 (A) or 64 (B) grid inside the 90% region, written in the tile-file format of tileX (RA, Dec, PGW).
-
-### `visible(longitude, latitude, time_)`
-
-True when the direction (RA, Dec in degrees) is above 20 deg of altitude at La Palma at the given time (tilepy's zenith cut of 70 deg).
-
-### `scoreOfChromosome(chromosome)`
-
-The common metric: union coverage of the visible genes and the slew-paid duration of the plan under v0's slew model.
-
-## `tools/compareTilepy.py`
-
-Compares tilepy's own pointings (from tools/runTilepy.py) with v0's re-implementation of its greedy rule, slot by slot.
-
-For every observation slot: candidates are the pixels of the reduced grid (nside 256) inside the 90% region that are above the horizon cut
-(zenith < maxZenith) at the slot time; the best one is the pixel whose disc of radius FOV holds most of the not yet covered probability (taken on the
-nside 512 grid); its disc is then marked covered. Run in the astro environment from the repository root:
-    python tools/compareTilepy.py banana
-
-### `coverage(choice)`
-
-Probability of the union of the chosen tiles' discs (no double counting): Σ_i p_i [pixel i in at least one disc], with [·] the indicator function.
-
-### `coordinateAscent(choice)`
-
-Joint choice of one tile per slot by coordinate ascent: for each slot in turn, replace its tile by the visible candidate that adds most to the union of the
-other slots' tiles, and repeat until no slot changes. Each step can only raise the covered probability, so it ends at a local optimum.
-Input and output: list of candidate indices, one per slot.
-
 ## `tools/exportFigures.py`
 
 Export the key figures of the executed notebooks to docs/figures, for the README.
@@ -555,28 +779,89 @@ The PNG images (bytes) of the first code cell of the notebook whose source conta
 
 Write every selected figure that exists in the executed notebooks, and report the ones that do not.
 
-## `tools/runTilepy.py`
+## `tools/runAddendum.py`
 
-Runs tilepy itself on a synthetic map and prints its pointings, for comparison with v0/tilingUtils.py.
+Computes everything the addendum notebook (v0/tspAddendum.ipynb) reads, so that the notebook only loads it.
 
-Needs the separate environment with tilepy (.venv, see README). Usage from the repository root:
-    .venv/bin/python tools/runTilepy.py banana "2026-03-01 21:00:00" 2D
-It writes the map to the scratch folder given by $TMPDIR (or /tmp) and the tilepy output under output/ (git-ignored).
+For each map: the night when the map is highest over La Palma (cached), tilepy's own plan and ranking for the slew-limited telescope (tools/runTilepySmallFov.py,
+run in the tilepy environment .venv), and tileX's genetic algorithm from random plans and seeded with tilepy's tiles (cached, in parallel).
+Run in the main environment from the repository root:
+    python tools/runAddendum.py
 
-## `tools/runTilepyRanking.py`
+### `nightOf(event)`
 
-Runs tilepy's own ordering functions (Ranking_Space and Ranking_Space_AI, tilepy/include/RankingObservationTimes.py) on a pointing file and compares
-the result with v0's re-implementations (tilingUtils.tilepyRankingOrder and tilepyClusterOrder), tile by tile.
+The start time (ISO string) on a 2026 new-moon night when the event's map is highest over La Palma, and the probability above 40 deg then.
 
-The pointing file is made from v0's greedy tiles in tilepy's format (RA[deg] DEC[deg] PGW). tilepy only calls these functions for space observatories whose
-orbit it can propagate (Swift, HST...), and that path needs a live orbit and Earth-occultation visibility; calling the two functions directly runs the
-same tilepy code on the same input without that machinery. Needs the separate environment (.venv). From the repository root:
-    .venv/bin/python tools/runTilepyRanking.py banana 0.5 40 0.9 0.2
-Arguments: map kind, tile radius (deg), number of tiles, alphaR, betaR.
+### `tilepyRun(event)`
 
-### `indicesOf(table)`
+The saved output of tools/runTilepySmallFov.py for one event.
 
-Position of each ranked tile in v0's list, found from its coordinates.
+### `tileXArguments(event, seeded)`
+
+The exact arguments of addendumUtils.tileXPlan for one event, shared with the notebook so that both hit the same cache entry.
+
+### `job(arguments)`
+
+One tileX run: (event, seeded). Returns the event, the variant and the wall time in s.
+
+### `main()`
+
+Find the nights, run tilepy in its environment, then the six tileX jobs on three processes.
+
+## `tools/runTilepyBenchmark.py`
+
+Runs tilepy's own 2D scheduler (PGWinFoV, tilepy 3.0.8) on a list of (sky map, start time) cases and saves everything the comparison needs.
+
+For each case it saves, in output/benchmark/<case>/ (git-ignored):
+- tilepy.npz: the tilepy version, tilepy's zenith-cut test of every slot (ZenithAngleCut), the probability maps exactly as tilepy uses them (reducedNside and HRnside grids, tilepy's pixel ordering), the start times of every dark
+  observation slot tilepy considers (NightDarkObservation, rounded to the second and exact), the centres of the 90% region it tiles (GetRegionPixReduced), its chosen pointings
+  (time, RA, Dec, probability), the wall time of PGWinFoV and the wall time to its first pointing alone (maxRuns = 1);
+- the files tilepy itself writes.
+A case already done is skipped, so the script can be rerun to add cases. Needs the separate environment with tilepy (.venv, see docs/MANUAL.md).
+From the repository root:
+    .venv/bin/python tools/runTilepyBenchmark.py output/benchmark/cases.json
+The case list is a JSON list of {"name", "map", "startTime"} (map path relative to the repository root, start time in UTC, ISO format); the notebook
+v0/ctaComparison.ipynb writes it.
+
+### `observationParameters(mapPath, startTime, outDir, name)`
+
+tilepy's ObservationParameters for the LST configuration (references/tilepy/FollowupParameters_LST.ini), 2D algorithm, no plots, no ranking.
+
+### `addExactSlotTimes(target, case)`
+
+Add the slot start times with their fractions of a second (slotsExact, ISO format) to a case saved before they were recorded. tilepy's slots start at
+fractional seconds, and the zenith cut of a candidate at the edge of visibility can depend on that fraction. Does nothing when they are already there.
+
+### `runCase(case)`
+
+Run one case and write output/benchmark/<name>/tilepy.npz. Returns the wall time of PGWinFoV in s, or None when the case was already done.
+
+### `main()`
+
+Run every case of the JSON list given on the command line, reporting each one.
+
+## `tools/runTilepySmallFov.py`
+
+Runs tilepy itself for the addendum (v0/tspAddendum.ipynb): its 2D greedy scheduler for a slew-limited telescope, and its own reordering (Ranking_Space).
+
+For each case of a JSON list {"event", "map", "startIso"} (written by tools/runAddendum.py), tilepy 3.2.0 plans with the LST site and visibility of
+FollowupParameters_LST.ini, changed only where the addendum's telescope differs: a field of view of 0.5 deg, slots of 1 min, up to 90 runs, and no minimum
+probability per tile (minProbcut = 0). Its tiles, in its order, are then timed with the addendum's slew model (addendumUtils.slewLimited) and cut at the 1 h
+budget; tilepy's Ranking_Space reorders that set with the weights of its Swift configuration (alphaR = 0.9, betaR = 0.2). Saved in
+output/addendum/<event>/tilepy.npz (git-ignored), with tilepy's wall time for the whole plan and for its first pointing alone (maxRuns = 1). Needs the tilepy environment (.venv, see docs/MANUAL.md). From the repository root:
+    .venv/bin/python tools/runTilepySmallFov.py output/addendum/cases.json
+
+### `smallFieldParameters(mapPath, startTime, outDir, name)`
+
+tilepy's ObservationParameters: the LST configuration with the addendum's telescope (0.5 deg, 1 min slots, 90 runs, minProbcut 0), 2D, no plots.
+
+### `runCase(case)`
+
+Run tilepy for one case and save its tiles, how many fit in the budget, and tilepy's ranking of those. Skips a case already done.
+
+### `main()`
+
+Run every case of the JSON list given on the command line.
 
 ## `tests/test_v0.py`
 
@@ -614,10 +899,19 @@ The figure of merit counts only the tiles inside the budget and applies the time
 
 On 10 random sets of 13 points, the iterated search (100 iterations) is within 2% of the exact path.
 
-### `test_tilepyRankingOrders()`
-
-tilepy's ranking with zero weights is the probability order, and both tilepy orderings are permutations of the tiles.
-
 ### `test_latencyOrdering()`
 
 The latency search keeps the start, does not worsen the latency, is within 5% of brute force on 8 tiles, and with equal slews returns decreasing weight.
+
+### `test_ctaScoringMatchesTilepyAndJointIsNotWorse()`
+
+On a saved tilepy run (skipped when absent), v0's disc sums on tilepy's own tiles give the probabilities tilepy prints (4 decimals), and the joint
+choice on tilepy's slots, with or without the first tile fixed, covers at least as much as tilepy's tiles.
+
+### `test_frontLoadedKeepsTilesAndVisibility()`
+
+frontLoaded only reassigns the same tiles to the slots, each visible at its new slot, and never lowers the probability gathered in the first slot.
+
+### `test_scorePlanCountsUnionInsideBudgetAboveCut()`
+
+The common score counts overlapping discs once, ignores pointings that end after the budget, and drops pointings below the altitude cut.

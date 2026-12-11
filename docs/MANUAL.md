@@ -7,13 +7,14 @@ The results so far are in [RESULTS.md](RESULTS.md), the physical inputs and thei
 
 Two Python environments are used:
 
-- the **main environment** (Python 3.12, the packages of [requirements.txt](../requirements.txt): numpy, scipy, healpy, numba, matplotlib, astropy for the comparison
-  scripts, nbclient for the notebooks) runs `v0/`, the notebooks, the tests and the comparison with tileX;
-- a **separate virtual environment** `.venv` (git-ignored) holds tilepy 3.0.8 itself, with `pandas<3`, because tilepy pins older numpy, scipy and matplotlib
-  than the main environment, and tilepy 3.0.8 calls a pandas argument removed in pandas 3.
+- the **main environment** (Python 3.12, the packages of [requirements.txt](../requirements.txt)) runs `v0/`, the notebooks, the tests and tileX;
+- a **separate virtual environment** `.venv` (git-ignored) holds tilepy 3.2.0 itself, with `pandas<3`. Installing tilepy in the main environment would downgrade
+  setuptools and move astropy to version 8, and tilepy 3.2.0's `Ranking_Space` calls a pandas argument removed in pandas 3. Every tilepy result here comes from
+  tilepy itself, run in this environment; no part of tilepy is re-implemented.
 
 ```bash
-python -m venv .venv && .venv/bin/pip install "tilepy==3.0.8" "pandas<3"
+python -m venv .venv && .venv/bin/pip install "tilepy==3.2.0" "pandas<3"
+sh tools/fetchTilepyConfigs.sh                # tilepy's LST and Swift configurations at the tag v3.2.0, into references/tilepy/ (not versioned)
 python tests/test_v0.py                      # about 20 s
 git config core.hooksPath .githooks          # once per clone: checks the AI-credit trailers of each commit
 ```
@@ -36,12 +37,11 @@ tile adds. `plotUtils.toLonLat(centers)` gives right ascension and declination i
 
 | Function | What it does |
 |---|---|
-| `tl.greedyTiles(probability, radius, count)` | tilepy's greedy selection of a fixed number of tiles, no time model |
-| `tl.tilepyPlan(probability, telescope, budget)` | tilepy's greedy rule run inside a time budget, slews paid |
+| `tl.greedyTiles(probability, radius, count)` | greedy maximum coverage of a fixed number of tiles, no time model (the rule tilepy uses; the comparisons with tilepy use tilepy itself) |
+| `tl.tilepyPlan(probability, telescope, budget)` | greedy maximum coverage inside a time budget, slews paid (a model of tilepy's rule, used in the older notebooks) |
 | `tl.slewAwarePlan(probability, telescope, budget)` | selection by gain per second, then the best of the shortest-path and minimum-latency orders |
 | `tl.rasterPlan(probability, telescope)` | the raster scan of the Athena papers (square tiles) |
 | `tl.orderingsOfASet(probability, centers, telescope)` | four visiting orders of a fixed set (selection order, nearest neighbour, shortest path, snake) |
-| `tl.tilepyRankingOrder`, `tl.tilepyClusterOrder` | tilepy's own reorderings for space observatories (`Ranking_Space`, `Ranking_Space_AI`) |
 | `tsp.solve(distance, iterations)` | shortest open path from point 0 (nearest neighbour, 2-opt, Or-opt, iterated local search) |
 | `tsp.latencySearch(slew, weights, order, exposure)` | minimum-latency order (heavy tiles early) |
 
@@ -58,23 +58,42 @@ Options of the planners:
 
 | Notebook | Content | Run time (cold, then with `cache/` filled) |
 |---|---|---|
-| [v0/slewAwareTiling.ipynb](../v0/slewAwareTiling.ipynb) | order against selection, the gain against slew speed, the tour solver against the exact optimum | 51 s, 34 s |
+| [v0/slewAwareTiling.ipynb](../v0/slewAwareTiling.ipynb) | whether the order or the selection of the tiles matters more, how the gain grows as slews get slower, and how close the tour solver comes to the exact optimum | 51 s, 34 s |
 | [v0/athenaWfi.ipynb](../v0/athenaWfi.ipynb) | Athena WFI on 10 deg² maps: raster, probability order and slew-aware plan over 3 days | 35 s, 27 s |
+| [v0/ctaComparison.ipynb](../v0/ctaComparison.ipynb) | compares tilepy's own LST schedules on public GW maps with a joint choice of the tiles and of the slots, and measures the time to the first pointing | reads `output/benchmark/` and `cache/` (see below) |
+| [v0/tspAddendum.ipynb](../v0/tspAddendum.ipynb) | for a telescope whose slews take a real share of the time, compares tilepy's greedy order and ranking, a shortest-path order, the slew-aware plan and tileX's genetic algorithm | reads `cache/` (see below) |
 
 The notebooks are edited in place and executed in place from the repository root (`jupyter nbconvert --to notebook --execute --inplace <notebook>`, or any
 runner built on nbclient); the run must exit 0. Every computation cell is followed by cells that only draw or print its numbers, so a figure is restyled and rerun in
 seconds. Plans are cached in `cache/` (git-ignored) by `v0/cacheUtils.py`, keyed by their arguments and by the code of `v0/`'s physics modules without docstrings
-and comments: changing a planner recomputes, editing a docstring does not. Delete `cache/` to start afresh. The committed notebooks have no outputs (nbstripout);
+and comments: changing a planner recomputes, editing a docstring does not. Delete `cache/` to start afresh. Committed notebooks are stripped of their outputs (nbstripout), except `ctaComparison.ipynb` and `tspAddendum.ipynb`, which keep
+them so that GitHub shows their figures and tables (`.gitattributes`; a clone that ran `nbstripout --install` needs the same two lines in `.git/info/attributes`);
 `python tools/exportFigures.py` copies the README figures from executed notebooks to `docs/figures/`.
 
 ## Comparison scripts
 
 | Script | Environment | What it does |
 |---|---|---|
-| [tools/runTilepy.py](../tools/runTilepy.py) `banana "2026-03-18 20:00:00" 2D` | `.venv` | runs tilepy's `GetSchedule` with the LST configuration on a synthetic map; output in `output/` |
-| [tools/compareTilepy.py](../tools/compareTilepy.py) `banana` | main | reproduces tilepy's pointings slot by slot with v0's rule, and a joint choice of the tiles at the same slots |
-| [tools/runTilepyRanking.py](../tools/runTilepyRanking.py) `banana 0.5 40 0.9 0.2` | `.venv` | runs tilepy's `Ranking_Space` and `Ranking_Space_AI` on v0's tiles and compares with v0's versions |
-| [tools/compareTileX.py](../tools/compareTileX.py) `A` | main | runs the genetic algorithm of tileX (cloned to `references/tileX`) and v0 on the same map |
+| [tools/fetchTilepyConfigs.sh](../tools/fetchTilepyConfigs.sh) | shell | downloads tilepy's LST and Swift configurations at a release tag |
+| [tools/runTilepyBenchmark.py](../tools/runTilepyBenchmark.py) `output/benchmark/cases.json` | `.venv` | runs tilepy's `PGWinFoV` on every case of the CTAO benchmark and saves its pointings, maps, slots, zenith-cut tests and timings |
+| [tools/analyseBenchmark.py](../tools/analyseBenchmark.py) | main | computes the joint choices for every benchmark case, in parallel, into `cache/` |
+| [tools/runTilepySmallFov.py](../tools/runTilepySmallFov.py) `output/addendum/cases.json` | `.venv` | runs tilepy's `PGWinFoV` and `Ranking_Space` for the addendum's slew-limited telescope |
+| [tools/runAddendum.py](../tools/runAddendum.py) | main | finds the addendum's nights, calls `runTilepySmallFov.py`, and runs tileX's genetic algorithm in parallel, into `cache/` |
+
+tileX (v0.1.0) is cloned once into `references/tileX` (not versioned): `git clone https://github.com/mseglar/tileX references/tileX`.
+
+The CTAO benchmark and the addendum use the public sky maps of ten LIGO-Virgo-KAGRA (LVK) alerts, from GraceDB (https://gracedb.ligo.org), downloaded once into
+`references/data/gwMaps/` (not versioned). They are the LVK collaborations' public data; see the LVK public alerts user guide (https://emfollow.docs.ligo.org/userguide/).
+
+```bash
+for event in S190425z S190510g S190814bv S191216ap S200115j S200224ca S230518h S230529ay S240422ed S250206dm; do
+  curl -s -f -o references/data/gwMaps/${event}_bayestar.fits.gz https://gracedb.ligo.org/api/superevents/$event/files/bayestar.fits.gz
+done
+```
+
+Then, in this order: the first cell block of `v0/ctaComparison.ipynb` writes `output/benchmark/cases.json`; `tools/runTilepyBenchmark.py` runs tilepy on the cases
+(about 2 h for 106 cases on one core; rerunning it only adds missing cases); `tools/analyseBenchmark.py` analyses them (about 1 h on three cores); the notebook
+then reads the results in seconds. `tools/runAddendum.py` (about 40 min) does the same for the addendum.
 
 ## Conventions
 
@@ -85,21 +104,25 @@ and comments: changing a planner recomputes, editing a docstring does not. Delet
 ## Plot conventions
 
 Defined once in [v0/plotStyle.py](../v0/plotStyle.py), which every notebook imports. Line styles mark where a method comes from: solid for tilepy's own rules,
-dashed for this project's methods, dotted for naive references.
+dashed for this project's methods, dotted for naive references, dash-dotted for other published planners.
 
 | Method | Colour | Line style |
 |---|---|---|
 | tilepy greedy order | tab:blue | solid |
 | tilepy ranking (`Ranking_Space`) | tab:cyan | solid |
-| tilepy clustering (`Ranking_Space_AI`) | tab:purple | solid |
 | TSP (shortest open path) | tab:orange | dashed |
 | v0 slew-aware plan | tab:red | dashed |
-| v0 joint choice | tab:green | dashed |
+| v0 joint choice (tiles on tilepy's slots) | tab:green | dashed |
+| v0 joint slots and tiles | tab:purple | dashed |
+| v0 tilepy's first pointing, then joint slots and tiles | tab:pink | dashed |
+| tileX GA, random start | tab:brown | dash-dot |
+| tileX GA, seeded with tilepy's plan | tab:brown | dash-dot-dot |
 | nearest neighbour | tab:olive | dotted |
 | raster scan | tab:gray | dotted |
 
-| Quantity drawn as an image | Colormap |
+| Quantity drawn as an image or as colour-coded points | Colormap |
 |---|---|
 | probability density (per deg²) | viridis |
+| 90% credible area of a map (deg², log scale) | cividis |
 
 Tours and start markers drawn on the probability map use `#0000ff` and `#4c1800`, two colours chosen to differ from every colour of viridis, also for readers with colour-vision deficiencies.
