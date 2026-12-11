@@ -1,64 +1,58 @@
-"""A disk cache for the plans the notebooks compute, so that rerunning a notebook or restyling a figure does not recompute what is already known.
+"""A disk cache for the long calculations of the notebooks, built on joblib.Memory, so that rerunning a notebook or restyling a figure does not recompute
+what is already known.
 
-Results are stored in cache/ at the repository root (git-ignored), one file per call. The key is a hash of the cached function's name, the code of
-the physics modules (skymapUtils, tilingUtils, tspUtils and the module of the function, each without docstrings and comments) and the arguments
-(arrays by content, anything else by its pickle). A change to any of that code or to any argument gives a new key; delete the folder to clear the cache.
+joblib stores each call in cache/ at the repository root (git-ignored), keyed by the function, its source code and its arguments (arrays by content). It does
+not notice changes in the helpers a function calls, so `cached` adds one argument to the key: a fingerprint of the code of the physics modules (skymapUtils,
+tilingUtils, tspUtils, ctaUtils, addendumUtils, tileXUtils, each without docstrings and comments) and of the cached function's own file. Changing any of that
+code recomputes; editing a docstring or a comment does not. Delete cache/ to start afresh.
 """
 import ast
 import functools
 import hashlib
 import inspect
-import pickle
+import time
 from pathlib import Path
 
 import numpy as np
+from joblib import Memory
 
 cacheDirectory = Path(__file__).resolve().parent.parent / "cache"
-physicsModules = ("skymapUtils.py", "tilingUtils.py", "tspUtils.py")      # the code a cached plan depends on
-
-
-def fingerprint(value):
-    """Bytes that identify an argument: arrays by dtype, shape and contents, lists, tuples and dictionaries item by item, anything else by its pickle."""
-    if isinstance(value, np.ndarray):
-        return value.dtype.str.encode() + str(value.shape).encode() + np.ascontiguousarray(value).tobytes()
-    if isinstance(value, (list, tuple)):
-        return b"(" + b",".join(fingerprint(item) for item in value) + b")"
-    if isinstance(value, dict):
-        return b"{" + b",".join(fingerprint(key) + b":" + fingerprint(value[key]) for key in sorted(value)) + b"}"
-    return pickle.dumps(value)
+memory = Memory(cacheDirectory, verbose=0)
+physicsModules = ("skymapUtils.py", "tilingUtils.py", "tspUtils.py", "ctaUtils.py", "addendumUtils.py", "tileXUtils.py")
 
 
 def codeFingerprint(path):
-    """Bytes that identify the code of a Python file but not its documentation: the dump of its syntax tree with every docstring removed
-    (comments are not in the tree), so editing a docstring or a comment keeps the cached results."""
+    """SHA-256 of the code of a Python file without its docstrings and comments: the dump of its syntax tree with every docstring removed (comments are not
+    in the tree), so that editing documentation keeps the cached results."""
     tree = ast.parse(Path(path).read_text())
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Module)) and ast.get_docstring(node) is not None:
             node.body = node.body[1:] or [ast.Pass()]
-    return ast.dump(tree).encode()
+    return hashlib.sha256(ast.dump(tree).encode()).hexdigest()
 
 
 def cached(function):
-    """Decorator that stores function(*arguments, **keywords) on disk and reads it back when the same call is made again with the same code.
+    """Decorator: function(*arguments, **keywords) is stored by joblib.Memory and read back when the same call is made again with the same code.
 
-    The key covers the function's name, the code of its own file and of the physics modules (codeFingerprint), and the arguments (fingerprint).
-    It does not cover data read from disk inside the function or global state such as random seeds set outside it.
+    The joblib key covers the function's source and its arguments; the fingerprint of the physics modules and of the function's own file (codeFingerprint) is
+    passed as an extra argument so that changes in the helpers it calls also recompute. It does not cover data read from disk inside the function.
     """
     folder = Path(__file__).resolve().parent
-    files = {folder / name for name in physicsModules} | {Path(inspect.getsourcefile(function)).resolve()}
-    source = b"".join(codeFingerprint(path) for path in sorted(files))
+    ownFile = Path(inspect.getsourcefile(function) or "").resolve()
+    files = sorted({folder / name for name in physicsModules if (folder / name).exists()} | ({ownFile} if ownFile.is_file() else set()))
+    codeVersion = hashlib.sha256("".join(codeFingerprint(path) for path in files).encode()).hexdigest()
+
+    def withCodeVersion(codeVersion, *arguments, **keywords):
+        """The call joblib stores: codeVersion only enters the key."""
+        return function(*arguments, **keywords)
+
+    withCodeVersion.__module__, withCodeVersion.__qualname__, withCodeVersion.__name__ = function.__module__, function.__qualname__, function.__name__
+    stored = memory.cache(withCodeVersion)
 
     @functools.wraps(function)
     def wrapper(*arguments, **keywords):
         """The cached call: returns the stored result for these arguments and this code, or computes, stores and returns it."""
-        key = hashlib.sha256(function.__qualname__.encode() + source + fingerprint(arguments) + fingerprint(keywords)).hexdigest()
-        path = cacheDirectory / f"{function.__qualname__}-{key[:24]}.pickle"
-        if path.exists():
-            return pickle.loads(path.read_bytes())
-        result = function(*arguments, **keywords)
-        cacheDirectory.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(pickle.dumps(result))
-        return result
+        return stored(codeVersion, *arguments, **keywords)
     return wrapper
 
 
@@ -70,7 +64,6 @@ def timedPlan(plannerName, probability, telescope, *arguments):
     Output: (centres, time at the end of each exposure in s, probability added by each tile, compute time in s). A result read from the cache carries the
     compute time of the run that made it.
     """
-    import time
     import tilingUtils
     import tspUtils
     # Compile the numba functions first, so the time measures the plan, not the compilation (a few seconds on the first call of a session).
