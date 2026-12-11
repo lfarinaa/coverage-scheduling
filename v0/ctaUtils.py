@@ -293,12 +293,14 @@ def fileHash(path):
 
 def analyseCaseCached(path, restarts=5):
     """analyseCase, cached in cache/ by the content of the case file, the number of restarts and the code of v0 (cacheUtils)."""
-    return _analyseCaseByContent(str(Path(path).resolve()), fileHash(path), restarts)   # resolved: the same case gives the same key from any directory
+    repositoryRoot = Path(__file__).resolve().parent.parent
+    relativePath = Path(path).resolve().relative_to(repositoryRoot)          # relative: the key survives a move or rename of the repository
+    return _analyseCaseByContent(str(relativePath), fileHash(path), restarts)
 
 
-def _cachedAnalysis(path, contentHash, restarts):
-    """The cached call behind analyseCaseCached; contentHash only enters the cache key."""
-    return analyseCase(path, restarts)
+def _cachedAnalysis(relativePath, contentHash, restarts):
+    """The cached call behind analyseCaseCached: relativePath is relative to the repository root; contentHash only enters the cache key."""
+    return analyseCase(Path(__file__).resolve().parent.parent / relativePath, restarts)
 
 
 import cacheUtils as _cacheUtils                                   # imported here: cacheUtils imports nothing from this module
