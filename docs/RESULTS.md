@@ -45,7 +45,7 @@ telescope (1 min slots, no minimum probability per tile) and its tiles are timed
 - **Selection that pays for the slews is what gains**: the slew-aware plan walks along the region, while tilepy's greedy plan hops to the next best tile.
 - **Reordering a fixed set gains no coverage**: tilepy's own `Ranking_Space` (weights of its Swift configuration) and a shortest-path order cut the slewing from 10 to
   13 min to about 5 min, but cover the same tiles and cannot use the time they free.
-- **tileX's genetic algorithm** (v0.1.0 as shipped, 20 plans, 30 generations, 11 to 14 min per run on one core) covers 52% to 87% less from random plans, and 0% to 7%
+- **tileX's genetic algorithm** (v0.1.0 as shipped, 20 plans, 30 generations, 10 to 14 min per run on one core) covers 52% to 87% less from random plans, and 0% to 7%
   less when seeded with tilepy's plan; its fitness counts overlapping discs separately and weights them by time, a different objective from the covered probability.
 - First pointing: tilepy under 0.8 s, the slew-aware plan under 0.4 s; tileX only when its run ends.
 
