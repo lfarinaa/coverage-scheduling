@@ -1,9 +1,10 @@
 """Plot conventions of the project: one colour and line style per plan or ordering method, one colormap per quantity, used by every notebook and script.
 
 A reader can then identify a method across figures by its look alone. Line styles mark where a method comes from:
-- solid: tilepy's own rules (greedy order, its ranking and clustering reorderings), the baseline to beat;
+- solid: tilepy's own plans (its greedy order and its ranking), the baseline to beat;
 - dashed: the methods of this project (shortest path, slew-aware plan, joint choice);
-- dotted: naive references (raster scan, nearest neighbour).
+- dotted: naive references (raster scan, nearest neighbour);
+- dash-dotted: other published planners (tileX's genetic algorithm).
 The table is repeated in docs/MANUAL.md, section "Plot conventions"; a change here is applied to every figure.
 """
 import matplotlib.pyplot as plt
@@ -12,20 +13,23 @@ import matplotlib.pyplot as plt
 methodStyles = {
     "tilepy greedy order": dict(color="tab:blue", linestyle="-"),
     "tilepy ranking": dict(color="tab:cyan", linestyle="-"),
-    "tilepy clustering": dict(color="tab:purple", linestyle="-"),
     "TSP": dict(color="tab:orange", linestyle="--"),
     "v0 slew-aware": dict(color="tab:red", linestyle="--"),
     "v0 joint choice": dict(color="tab:green", linestyle="--"),
+    "v0 joint slots and tiles": dict(color="tab:purple", linestyle="--"),
+    "v0 tilepy's first pointing, then joint slots and tiles": dict(color="tab:pink", linestyle="--"),
     "nearest neighbour": dict(color="tab:olive", linestyle=":"),
     "raster scan": dict(color="tab:gray", linestyle=":"),
+    "tileX GA, random start": dict(color="tab:brown", linestyle="-."),
+    "tileX GA, seeded": dict(color="tab:brown", linestyle=(0, (5, 1, 1, 1, 1, 1))),   # dash-dot-dot: the same planner, started from tilepy's plan
 }
 
 # Names used for the same method in older code (tilingUtils.orderingsOfASet keys), mapped to the keys above.
 methodAliases = {"greedy order (tilepy)": "tilepy greedy order", "snake raster": "raster scan", "tilepy greedy": "tilepy greedy order",
                  "slew-aware": "v0 slew-aware"}
 
-# Colormap of each quantity drawn as an image. Only one so far.
-quantityColormaps = {"probability density": "viridis"}
+# Colormap of each quantity drawn as an image or as colour-coded points.
+quantityColormaps = {"probability density": "viridis", "90% area": "cividis"}
 
 # Lines and markers drawn on the probability map: two colours chosen to differ from every colour of viridis, including for readers with colour-vision
 # deficiencies (margins of 3.8 and 3.2 just-noticeable differences for the worst reader, from a perceptual colour-difference search).

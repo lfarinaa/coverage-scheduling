@@ -2,12 +2,15 @@
 import pathlib
 import sys
 
+import healpy as hp
 import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "v0"))
 import skymapUtils as su
 import tilingUtils as tl
 import tspUtils as tsp
+
+caseOfTilepy = pathlib.Path(__file__).resolve().parent.parent / "output" / "benchmark" / "S200115j_2026-03-19" / "tilepy.npz"   # written by tools/runTilepyBenchmark.py
 
 
 def test_skymapAreaAndNormalisation():
@@ -79,15 +82,6 @@ def test_iteratedSearchNearExact():
         assert tsp.pathLength(distance, tsp.solve(distance, 100)) <= 1.02 * tsp.pathLength(distance, tsp.exact(distance))
 
 
-def test_tilepyRankingOrders():
-    """tilepy's ranking with zero weights is the probability order, and both tilepy orderings are permutations of the tiles."""
-    probability = su.exampleSkymap("banana", nside=64)
-    centers, added = tl.greedyTiles(probability, 2.0, 12, candidateNside=16)
-    assert list(tl.tilepyRankingOrder(centers, added, 0.0, 0.0)) == list(np.argsort(-added, kind="stable"))
-    for order in (tl.tilepyRankingOrder(centers, added, 1.0, 0.5), tl.tilepyClusterOrder(centers, added)):
-        assert sorted(order) == list(range(len(centers)))
-
-
 def test_latencyOrdering():
     """The latency search keeps the start, does not worsen the latency, is within 5% of brute force on 8 tiles, and with equal slews returns decreasing weight."""
     rng = np.random.default_rng(5)
@@ -103,6 +97,53 @@ def test_latencyOrdering():
     # With equal moves the optimum is the order of decreasing weight (after the fixed first tile).
     flat = np.ones((8, 8)) - np.eye(8)
     assert list(tsp.latencySearch(flat, weights, np.arange(8), 1.0)[1:]) == list(1 + np.argsort(-weights[1:]))
+
+
+def test_ctaScoringMatchesTilepyAndJointIsNotWorse():
+    """On a saved tilepy run (skipped when absent), v0's disc sums on tilepy's own tiles give the probabilities tilepy prints (4 decimals), and the joint
+    choice on tilepy's slots, with or without the first tile fixed, covers at least as much as tilepy's tiles."""
+    if not caseOfTilepy.exists():
+        print("skipped: no saved tilepy run")
+        return
+    import ctaUtils
+    problem = ctaUtils.SlotProblem(caseOfTilepy)
+    slots, tiles = problem.tilepySlotIndices, problem.tilepyTiles
+    assert np.allclose(np.round(problem.addedInOrder(tiles), 4), problem.tilepyProbability)
+    tilepyUnion = problem.coverage(tiles)
+    _, jointValue, _ = ctaUtils.jointPlan(problem, slots, tiles, restarts=0)
+    fixed, fixedValue, _ = ctaUtils.jointPlan(problem, slots, tiles, fixedFirst=True, restarts=0)
+    assert jointValue >= tilepyUnion - 1e-12 and fixedValue >= tilepyUnion - 1e-12 and fixed[0] == tiles[0]
+
+
+def test_frontLoadedKeepsTilesAndVisibility():
+    """frontLoaded only reassigns the same tiles to the slots, each visible at its new slot, and never lowers the probability gathered in the first slot."""
+    if not caseOfTilepy.exists():
+        print("skipped: no saved tilepy run")
+        return
+    import ctaUtils
+    problem = ctaUtils.SlotProblem(caseOfTilepy)
+    slots, tiles = problem.tilepySlotIndices, problem.tilepyTiles
+    reordered = ctaUtils.frontLoaded(problem, slots, tiles)
+    assert sorted(reordered) == sorted(tiles)
+    assert all(problem.isVisible(slot, tile) for slot, tile in zip(slots, reordered))
+    assert problem.addedInOrder(reordered)[0] >= problem.addedInOrder(tiles)[0] - 1e-12
+
+
+def test_scorePlanCountsUnionInsideBudgetAboveCut():
+    """The common score counts overlapping discs once, ignores pointings that end after the budget, and drops pointings below the altitude cut."""
+    import datetime
+    import tileXUtils
+    from addendumUtils import laPalma
+    probability = su.exampleSkymap("compact", nside=64)
+    peak = int(np.argmax(probability))
+    ra, dec = hp.pix2ang(64, peak, lonlat=True)
+    start = datetime.datetime(2026, 3, 19, 0, 0, tzinfo=datetime.timezone.utc)
+    twice = tileXUtils.scorePlan(probability, 1.0, [ra, ra], [dec, dec], [0.0, 70.0], 60.0, laPalma, start, 1e6, minimumAltitude=-90.0)
+    once = tileXUtils.scorePlan(probability, 1.0, [ra], [dec], [0.0], 60.0, laPalma, start, 1e6, minimumAltitude=-90.0)
+    assert abs(twice["coverage"] - once["coverage"]) < 1e-12
+    assert tileXUtils.scorePlan(probability, 1.0, [ra], [dec], [0.0], 60.0, laPalma, start, 30.0, minimumAltitude=-90.0)["coverage"] == 0.0
+    blocked = tileXUtils.scorePlan(probability, 1.0, [ra], [dec], [0.0], 60.0, laPalma, start, 1e6, minimumAltitude=90.0)
+    assert blocked["coverage"] == 0.0 and blocked["belowCut"] == 1
 
 
 if __name__ == "__main__":

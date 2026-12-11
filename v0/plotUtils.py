@@ -54,3 +54,47 @@ def extentOf(probability, margin=5.0, credibility=0.99):
     keep = order[:np.searchsorted(np.cumsum(probability[order]), credibility) + 1]
     lon, lat = toLonLat(np.stack(hp.pix2vec(nside, keep), axis=1))
     return lon.min() - margin, lon.max() + margin, max(lat.min() - margin, -90.0), min(lat.max() + margin, 90.0)
+
+
+def drawSlotPlan(axis, probability, extent, tiles, added, altitudeGrid, radius, title, cutAltitude=20.0):
+    """Draw one plan of the CTAO comparison: the probability map, each tile as a circle of `radius` degrees numbered by its slot, and the zenith-cut line
+    (altitude cutAltitude degrees) at the start of each slot, dashed, in the colour of that slot's tile. Inputs: the RING map, the extent (deg), the tiles as
+    (RA, Dec) pairs in slot order, the probability each adds, the output of ctaUtils.altitudeGrids, and a title. RA increases to the left. Returns the image."""
+    import matplotlib.pyplot as plt
+    longitude, latitude, altitudes = altitudeGrid
+    slotColors = plt.cm.autumn(np.linspace(0.0, 0.8, max(len(tiles), 1)))
+    image = drawMap(axis, probability, extent, resolution=400)
+    for altitude, color in zip(altitudes, slotColors):
+        axis.contour(longitude, latitude, altitude, levels=[cutAltitude], colors=[color], linewidths=1.0, linestyles="--")
+    angle = np.linspace(0, 2 * np.pi, 100)
+    for slot, ((ra, dec), color) in enumerate(zip(tiles, slotColors)):
+        axis.plot(ra + radius * np.cos(angle) / np.cos(np.radians(dec)), dec + radius * np.sin(angle), color=color, lw=1.6)
+        axis.text(ra, dec, str(slot + 1), color=color, ha="center", va="center", fontsize=11, fontweight="bold")
+    axis.set_xlim(extent[1], extent[0])
+    axis.set_title(f"{title}: union {sum(added):.3f}\nadded per slot " + ", ".join(f"{value:.3f}" for value in added), fontsize=9)
+    return image
+
+
+def _slotTime(slot):
+    """astropy Time (UTC) of a slot start given as an ISO string, with or without a fraction of a second and a time zone."""
+    from datetime import datetime
+    from astropy.time import Time
+    return Time(datetime.fromisoformat(str(slot)), scale="utc")
+
+
+def altitudeGrids(extent, slotTimes, location, shape=(200, 300)):
+    """Altitude in degrees over a longitude-latitude grid at each slot start, for drawing the zenith-cut line of every slot.
+
+    Inputs: extent = (lonMin, lonMax, latMin, latMax) in degrees, slot times (ISO strings), the site, the grid shape (rows, columns).
+    Output: (longitude grid, latitude grid, list of altitude grids, one per slot), all in degrees.
+    """
+    import astropy.coordinates as co
+    import astropy.units as u
+    longitude, latitude = np.meshgrid(np.linspace(extent[0], extent[1], shape[1]), np.linspace(extent[2], extent[3], shape[0]))
+    sky = co.SkyCoord(longitude.ravel() * u.deg, latitude.ravel() * u.deg, frame="icrs")
+    return longitude, latitude, [sky.transform_to(co.AltAz(obstime=_slotTime(slot), location=location)).alt.deg.reshape(longitude.shape) for slot in slotTimes]
+
+
+def ringOrdered(problem):
+    """The high-resolution map of a SlotProblem in RING ordering, for drawing with plotUtils."""
+    return hp.reorder(problem.highResolution, n2r=True) if problem.isNested else problem.highResolution

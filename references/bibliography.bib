@@ -1,11 +1,11 @@
-% Bibliography for UberTilepy. Citation keys are used in the source comments and in PARAMETERS.md. Retrieved 2026-10-10.
+% Bibliography for coverage-scheduling. Citation keys are used in the source comments and in PARAMETERS.md. Retrieved 2026-10-10.
 
 @article{seglararroyo2024tilepy,
   title = {tilepy: rapid tiling strategies in mid/small FoV observatories},
   author = {Seglar-Arroyo, M. and others},
   year = {2024},
   url = {https://researchportal.ip-paris.fr/en/publications/tilepy-rapid-tiling-strategies-in-midsmall-fov-observatories/},
-  note = {Software: https://github.com/astro-transients/tilepy. v3.0.8 wheel read for the greedy algorithm. To verify: exact citation}
+  note = {Software: https://github.com/astro-transients/tilepy, LGPL-3.0-or-later. Version 3.2.0 (2026-11-25) is run for every comparison. To verify: exact citation}
 }
 
 @misc{ctaoBNS2026,
@@ -130,4 +130,21 @@
   year = {1978},
   doi = {10.1007/BF01588971},
   note = {Greedy maximum coverage reaches at least 1 - 1/e of the optimum}
+}
+
+% Public sky maps of the CTAO comparison (v0/ctaComparison.ipynb), added 2026-12-11.
+
+@misc{lvkPublicAlerts,
+  title = {{LIGO/Virgo/KAGRA} Public Alerts User Guide},
+  author = {{LIGO Scientific Collaboration} and {Virgo Collaboration} and {KAGRA Collaboration}},
+  url = {https://emfollow.docs.ligo.org/userguide/},
+  note = {Sky maps of the public alerts, retrieved 2026-12-11 from GraceDB (https://gracedb.ligo.org/api/superevents/<event>/files/bayestar.fits.gz) for
+          S190425z, S190510g, S190814bv, S191216ap, S200115j, S200224ca, S230518h, S230529ay, S240422ed, S250206dm. Local copies in references/data/gwMaps (not versioned)}
+}
+
+@misc{usnoMoonPhases,
+  title = {Phases of the Moon},
+  author = {{U.S. Naval Observatory}},
+  url = {https://aa.usno.navy.mil/data/MoonPhases},
+  note = {Reference for the 2026 new-moon dates of the CTAO benchmark (ctaUtils.newMoonDates2026), which are computed with astropy; not retrieved}
 }
