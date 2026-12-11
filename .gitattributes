@@ -1,3 +1,7 @@
 *.ipynb filter=nbstripout
 *.zpln filter=nbstripout
 *.ipynb diff=ipynb
+
+# The two comparison notebooks keep their outputs, so that GitHub shows their figures and tables; the others are stripped.
+v0/ctaComparison.ipynb -filter
+v0/tspAddendum.ipynb -filter
