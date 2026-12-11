@@ -16,6 +16,9 @@ outputDirectory = repositoryRoot / "docs" / "figures"
 
 # File name, the notebook, a string that identifies the code cell that draws the figure, and which of the cell's images to take.
 figureSelection = (
+    ("slotChoiceRisingRegion.png", "v0/ctaComparison.ipynb", "pu.drawSlotPlan(axes[0], ringRising", 0),
+    ("ctaGains.png", "v0/ctaComparison.ipynb", "fig, (scatterAxis, histogramAxis)", 0),
+    ("slewLimitedTracks.png", "v0/tspAddendum.ipynb", "shownMethods = (", 0),
     ("slewAwareVsGreedy.png", "v0/slewAwareTiling.ipynb", "fig, axes = plt.subplots(1, 3, figsize=(14, 3.6))", 0),
     ("gainVsSlewSpeed.png", "v0/slewAwareTiling.ipynb", "axis.set_xscale(\"log\")", 0),
     ("athenaCoverage.png", "v0/athenaWfi.ipynb", "fig, axes = plt.subplots(2, 2, figsize=(11, 7)", 0),
