@@ -5,12 +5,10 @@ The results so far are in [RESULTS.md](RESULTS.md), the physical inputs and thei
 
 ## Setup
 
-Two Python environments are used:
-
-- the **main environment** (Python 3.12, the packages of [requirements.txt](../requirements.txt)) runs `v0/`, the notebooks, the tests and tileX;
-- a **separate virtual environment** `.venv` (git-ignored) holds tilepy 3.2.0 itself, with `pandas<3`. Installing tilepy in the main environment would downgrade
-  setuptools and move astropy to version 8, and tilepy 3.2.0's `Ranking_Space` calls a pandas argument removed in pandas 3. Every tilepy result here comes from
-  tilepy itself, run in this environment; no part of tilepy is re-implemented.
+The project uses two Python environments. The main environment (Python 3.12, with the packages of [requirements.txt](../requirements.txt)) runs `v0/`,
+the notebooks, the tests and tileX. A separate virtual environment, `.venv` (ignored by git), holds tilepy 3.2.0 with `pandas<3`. Installing tilepy in the main
+environment would downgrade setuptools and move astropy to version 8, and tilepy 3.2.0's `Ranking_Space` calls a pandas argument that pandas 3 removed. Every
+tilepy result in this project comes from tilepy itself, run in this environment, and no part of tilepy is re-implemented.
 
 ```bash
 python -m venv .venv && .venv/bin/pip install "tilepy==3.2.0" "pandas<3"
