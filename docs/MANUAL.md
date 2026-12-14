@@ -30,6 +30,10 @@ centers, times, added = tl.slewAwarePlan(probability, telescope, budget=3 * 3600
 coverage = tl.figureOfMerit(times, added, budget=3 * 3600.0)
 ```
 
+The map grid is the resolution of the probability array passed in: the planner sums the probability of the pixels inside each tile on that grid. A
+0.5 deg disc holds about 14 pixels at nside 256 and 61 at nside 512; `v0/tspAddendum.ipynb` (section 1) compares these grids with tilepy's and shows that the
+coarser pair changes the covered probability by at most 1% there.
+
 Every planner returns the tile centres as unit vectors (shape (n, 3), in visiting order), the time at the end of each exposure in s, and the probability each
 tile adds. `plotUtils.toLonLat(centers)` gives right ascension and declination in degrees.
 
@@ -47,7 +51,7 @@ Options of the planners:
 
 | Option | Meaning | Default |
 |---|---|---|
-| `candidateNside` | HEALPix resolution of the candidate tile centres (nside 32: 1.8 deg spacing; 64: 0.9 deg; 128: 0.46 deg). Use a spacing below the tile radius | 32 |
+| `candidateNside` | HEALPix resolution of the candidate tile centres (nside 32: 1.8 deg spacing; 64: 0.9 deg; 128: 0.46 deg). Use a spacing below the tile radius. The candidates are the pixels of this grid that hold more than 1e-9 of the densest pixel's probability, and their neighbours | 32 |
 | `solverIterations` | iterations of the iterated local search for the shortest path | 100 |
 | `passes` | rounds of fill-then-reorder in `slewAwarePlan` | 4 |
 | `square` (in `Telescope`) | square tile with sides along RA and Dec, half side `fieldOfViewRadius` (the Athena Wide Field Imager) | False |

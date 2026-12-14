@@ -59,8 +59,11 @@ objective from the covered probability.
 
 The time to compute the plans is measured from the map file to the pointings, on one core, as the median of three runs. tilepy, scheduling only the 46 to 49
 tiles that are used, takes 37 to 43 s for the plan and 2.5 to 2.9 s for its first pointing. The slew-aware plan takes 1.6 to 2.0 s for the plan (20 to 27
-times faster) and 1.4 to 1.7 s for its first pointing, on its own grids (map nside 256, candidate centres nside 128). On tilepy's grids (nside 512 and 256) it
-takes 4 to 6.6 s, still 6 to 11 times faster for the plan but slower for the first pointing. Most of its time is spent before the search: reading and
+times faster) and 1.4 to 1.7 s for its first pointing, on its own grids (map nside 256, candidate centres nside 128). The two sets of grids are described in section 1 of the notebook. tilepy sums probability at nside 512 (the
+resolution of the public maps) and takes its candidate centres from the 90% credible region at nside 256, 5,700 to 17,300 of them. v0 on its own grids sums at
+nside 256 and takes candidate centres at nside 128 over every pixel that holds probability, 28,000 to 65,000 of them. Built on tilepy's grids (nside 512 and 256),
+the v0 plan covers at most 1% more probability (0.283, 0.255 and 0.193 against 0.280, 0.255 and 0.193), and it takes 4 to 6.6 s, still 6 to 11 times faster
+than tilepy for the plan but slower for the first pointing. Most of its time is spent before the search: reading and
 regridding the map take about 0.6 s, and the altitude cut over every pixel with astropy 0.65 s (2.8 s on nside 512), while selection and ordering take 0.1 to
 0.3 s. tileX has a first pointing only when its run ends.
 
