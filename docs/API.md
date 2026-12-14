@@ -231,9 +231,9 @@ issued at once) and only the other positions move, among the slots after it. Ret
 
 ### Helpers
 
-#### `_cachedAnalysis(path, contentHash, restarts)`
+#### `_cachedAnalysis(relativePath, contentHash, restarts)`
 
-The cached call behind analyseCaseCached; contentHash only enters the cache key.
+The cached call behind analyseCaseCached: relativePath is relative to the repository root; contentHash only enters the cache key.
 
 ## `v0/plotStyle.py`
 
@@ -810,7 +810,7 @@ Find the nights, run tilepy in its environment, then the six tileX jobs on three
 
 ## `tools/runTilepyBenchmark.py`
 
-Runs tilepy's own 2D scheduler (PGWinFoV, tilepy 3.0.8) on a list of (sky map, start time) cases and saves everything the comparison needs.
+Runs tilepy's own 2D scheduler (PGWinFoV, tilepy 3.2.0) on a list of (sky map, start time) cases and saves everything the comparison needs.
 
 For each case it saves, in output/benchmark/<case>/ (git-ignored):
 - tilepy.npz: the tilepy version, tilepy's zenith-cut test of every slot (ZenithAngleCut), the probability maps exactly as tilepy uses them (reducedNside and HRnside grids, tilepy's pixel ordering), the start times of every dark
@@ -862,6 +862,44 @@ Run tilepy for one case and save its tiles, how many fit in the budget, and tile
 ### `main()`
 
 Run every case of the JSON list given on the command line.
+
+## `tools/timeSlewAwareAddendum.py`
+
+Times v0's slew-aware plan end to end for the addendum cases (v0/tspAddendum.ipynb), from the map file to the plan, stage by stage.
+
+The stages are reading the map file (healpy), regridding it, the altitude cut at the start (astropy, over every pixel), building the candidate discs and their
+gains, and the plan itself (selection, shortest path and minimum-latency orders). The first pointing is known once the candidate gains exist. Two sets of
+grids are timed: v0's own (map nside 256, candidate centres nside 128, as in the notebook) and tilepy's (map nside 512, candidate centres nside 256). numba
+is compiled before timing, each timing is repeated and the median is kept. Run in the main environment from the repository root:
+    python tools/timeSlewAwareAddendum.py
+Output: output/addendum/timing/v0.json (git-ignored).
+
+### `timedStages(path, start, mapNside, candidateNside)`
+
+Wall time in s of each stage of v0's slew-aware plan for one map file, start time (UTC datetime) and pair of grids, and the number of candidates.
+
+### `main()`
+
+Time every addendum case on both sets of grids and write the median of each stage.
+
+## `tools/timeTilepyAddendum.py`
+
+Times tilepy's 2D scheduler (PGWinFoV, tilepy 3.2.0) end to end for the addendum cases (v0/tspAddendum.ipynb), from the map file to the plan.
+
+The addendum's tilepy run (tools/runTilepySmallFov.py) schedules 90 slots, more than fit in the 1 h budget once slews are paid, and does not time the map
+reading. Here each case is timed with the map reading included, for the first pointing alone (maxRuns = 1) and for the plan that is used, with maxRuns equal
+to the number of tilepy's tiles that fit in the budget. Each timing is repeated and the median is kept. The pointings are checked against the saved run.
+Needs the tilepy environment (.venv, see docs/MANUAL.md). From the repository root, after tools/runAddendum.py:
+    .venv/bin/python tools/timeTilepyAddendum.py
+Output: output/addendum/timing/tilepy.json (git-ignored).
+
+### `timedRun(case, maxRuns, outDir)`
+
+Wall time in s of reading the map and running PGWinFoV with maxRuns runs, and tilepy's pointings (RA, Dec in degrees).
+
+### `main()`
+
+Time every addendum case and write the medians, the number of runs and whether the pointings match the saved run.
 
 ## `tests/test_v0.py`
 

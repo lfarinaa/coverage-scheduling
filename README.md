@@ -27,7 +27,8 @@ probability per second of exposure and slew.
 |---|---|
 | CTAO Large-Sized Telescope (LST), tilepy's configuration, 10 public alert maps at 13 start times (80 cases with tiles) | tiles chosen jointly on tilepy's slots: median +0.5%, mean +1.6%. Slots and tiles chosen jointly: more than +10% in 15 cases, up to +118%, and +5.4% summed over all cases |
 | tilepy's first pointing issued at once (1.8 s), the rest chosen jointly | mean +6.2% |
-| Slew-limited telescope (0.5 deg tiles, 60 s, finite acceleration), 3 public maps, 1 h | slew-aware plan: 7.5% to 13% more than tilepy. Reordering tilepy's tiles (its own ranking, or a shortest path) saves 5 to 8 min of slewing and adds no coverage |
+| Slew-limited telescope (0.5 deg tiles, 60 s, finite acceleration), 3 public maps, 1 h | slew-aware plan: 7.5% to 13% more than tilepy, with slewing cut from 18% to 22% of the hour to 9% and 54 pointings instead of 46 to 49. Reordering tilepy's tiles also cuts the slewing but adds no coverage |
+| Time from the map file to the plan, same case, one core | slew-aware plan in about 2 s against 37 to 43 s for tilepy; first pointing in about 1.5 s against 2.5 to 2.9 s |
 | Same case, tileX genetic algorithm (as released, minutes per run) | 52% to 87% less than tilepy from random plans, 0% to 7% less when started from tilepy's plan |
 
 <p align="center">

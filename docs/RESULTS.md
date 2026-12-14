@@ -48,14 +48,21 @@ same slew model as the other plans. Scores are summed on a grid of nside 1024.
 | S240422ed (403 deg²) | 0.237 | 0.237 | 0.237 | 0.255 (+7.5%) | 0.109 | 0.221 |
 | S200115j (908 deg²) | 0.177 | 0.177 | 0.177 | 0.193 (+9.2%) | 0.023 | 0.177 |
 
-The gain comes from the selection of tiles: the slew-aware plan moves along the region, while tilepy's greedy plan jumps to the next most probable tile.
-Reordering a fixed set of tiles adds no coverage. tilepy's own `Ranking_Space` (with the weights of its Swift configuration) and a shortest-path order reduce the
-slewing time from 10 to 13 min to about 5 min, but they observe the same tiles and do not use the time they save.
+The gain comes from the selection of tiles. tilepy's greedy order spends 10.5 to 13 min of the hour slewing (18% to 22% of the budget), because it goes to the
+next most probable tile wherever that tile is. The slew-aware plan moves along the region, slews for about 5.5 min (9%) and fits 54 pointings in the hour
+against tilepy's 46 to 49. Reordering a fixed set of tiles adds no coverage. tilepy's own `Ranking_Space` (with the weights of its Swift configuration) and a
+shortest-path order bring the slewing down to 5 to 6 min, but they observe the same tiles and do not use the time they save.
 
 The genetic algorithm (GA) of tileX (v0.1.0 as released, 20 plans, 30 generations, 10 to 14 min per run on one core) covers 52% to 87% less than tilepy from
 random plans, and 0% to 7% less when started from tilepy's plan. Its fitness counts overlapping discs separately and weights them by time, which is a different
-objective from the covered probability. tilepy issues its first pointing in less than 0.8 s and the slew-aware plan in less than 0.4 s, while tileX has one only
-when its run ends.
+objective from the covered probability.
+
+The time to compute the plans is measured from the map file to the pointings, on one core, as the median of three runs. tilepy, scheduling only the 46 to 49
+tiles that are used, takes 37 to 43 s for the plan and 2.5 to 2.9 s for its first pointing. The slew-aware plan takes 1.6 to 2.0 s for the plan (20 to 27
+times faster) and 1.4 to 1.7 s for its first pointing, on its own grids (map nside 256, candidate centres nside 128). On tilepy's grids (nside 512 and 256) it
+takes 4 to 6.6 s, still 6 to 11 times faster for the plan but slower for the first pointing. Most of its time is spent before the search: reading and
+regridding the map take about 0.6 s, and the altitude cut over every pixel with astropy 0.65 s (2.8 s on nside 512), while selection and ordering take 0.1 to
+0.3 s. tileX has a first pointing only when its run ends.
 
 ## Tile reordering in tilepy
 

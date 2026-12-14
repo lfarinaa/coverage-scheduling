@@ -77,6 +77,8 @@ them so that GitHub shows their figures and tables (`.gitattributes`; a clone th
 | [tools/analyseBenchmark.py](../tools/analyseBenchmark.py) | main | computes the joint choices for every benchmark case, in parallel, into `cache/` |
 | [tools/runTilepySmallFov.py](../tools/runTilepySmallFov.py) `output/addendum/cases.json` | `.venv` | runs tilepy's `PGWinFoV` and `Ranking_Space` for the addendum's slew-limited telescope |
 | [tools/runAddendum.py](../tools/runAddendum.py) | main | finds the addendum's nights, calls `runTilepySmallFov.py`, and runs tileX's genetic algorithm in parallel, into `cache/` |
+| [tools/timeTilepyAddendum.py](../tools/timeTilepyAddendum.py) | `.venv` | times tilepy for the addendum cases from the map file to the plan, for the first pointing and for the tiles used |
+| [tools/timeSlewAwareAddendum.py](../tools/timeSlewAwareAddendum.py) | main | times the v0 slew-aware plan from the map file, stage by stage, on its own grids and on tilepy's |
 
 tileX (v0.1.0) is cloned once into `references/tileX` (not versioned): `git clone https://github.com/mseglar/tileX references/tileX`.
 
@@ -91,7 +93,8 @@ done
 
 Then, in this order: the first cell block of `v0/ctaComparison.ipynb` writes `output/benchmark/cases.json`; `tools/runTilepyBenchmark.py` runs tilepy on the cases
 (about 2 h for 106 cases on one core; rerunning it only adds missing cases); `tools/analyseBenchmark.py` analyses them (about 1 h on three cores); the notebook
-then reads the results in seconds. `tools/runAddendum.py` (about 40 min) does the same for the addendum.
+then reads the results in seconds. `tools/runAddendum.py` (about 40 min) does the same for the addendum, and the two timing scripts (about 7 min and 1 min) write
+`output/addendum/timing/`, which the addendum notebook reads.
 
 ## Conventions
 

@@ -1,4 +1,4 @@
-"""Runs tilepy's own 2D scheduler (PGWinFoV, tilepy 3.0.8) on a list of (sky map, start time) cases and saves everything the comparison needs.
+"""Runs tilepy's own 2D scheduler (PGWinFoV, tilepy 3.2.0) on a list of (sky map, start time) cases and saves everything the comparison needs.
 
 For each case it saves, in output/benchmark/<case>/ (git-ignored):
 - tilepy.npz: the tilepy version, tilepy's zenith-cut test of every slot (ZenithAngleCut), the probability maps exactly as tilepy uses them (reducedNside and HRnside grids, tilepy's pixel ordering), the start times of every dark

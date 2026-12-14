@@ -24,7 +24,11 @@
       of the Athena white papers (to find).
 - [ ] Revisits: a merger that predates the radiation by months to a year, a time-dependent probability map (the localisation grows with
       the source ageing and the instrument sensitivity changes), and a plan over many visits.
-- [ ] Speed: single core well below 1 s for the full plan, measured; consider a numba-free or C-portable version for on-board use.
+- [ ] Speed: single core well below 1 s for the full plan, measured from the map file. The addendum profile (docs/RESULTS.md) puts 0.6 s in reading and
+      regridding the map, 0.65 s in the astropy altitude cut over every pixel and 0.3 s in building the candidate discs (a Python loop over about 50,000
+      discs), against 0.1 to 0.3 s for the search. In that order: compute the altitude only for pixels that hold probability, or with a direct
+      sidereal-time formula; build the candidate discs in one vectorised or compiled pass; read the multi-order (MOC) maps that LVK distributes, which hold far
+      fewer pixels. A C or C++ port for on-board use comes after these, once a profile shows the remaining time in the search.
 - [ ] Use established solvers instead of the hand-written ones where they meet the time budget: OR-Tools or LKH (elkai) for the tour, and a check of the joint
       choices against an exact integer program (OR-Tools CP-SAT) on small cases.
 - [x] Check what tilepy offers beyond greedy: reordering only (nearest-neighbour-like ranking and clustering for space observatories), no TSP.
