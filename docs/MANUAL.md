@@ -64,12 +64,13 @@ Options of the planners:
 | [v0/athenaWfi.ipynb](../v0/athenaWfi.ipynb) | Athena WFI on 10 deg² maps: raster, probability order and slew-aware plan over 3 days | 35 s, 27 s |
 | [v0/ctaComparison.ipynb](../v0/ctaComparison.ipynb) | compares tilepy's own LST schedules on public GW maps with a joint choice of the tiles and of the slots, and measures the time to the first pointing | reads `output/benchmark/` and `cache/` (see below) |
 | [v0/tspAddendum.ipynb](../v0/tspAddendum.ipynb) | for a telescope whose slews take a real share of the time, compares tilepy's greedy order and ranking, a shortest-path order, the slew-aware plan and tileX's genetic algorithm | reads `cache/` (see below) |
+| [v0/schedulingTime.ipynb](../v0/schedulingTime.ipynb) | where the computing time of tilepy and of the slew-aware plan goes: grids, altitudes and disc sums, and tilepy without its repeated work | about 40 s, reads `output/profiling/` and `output/addendum/timing/` (see below) |
 
 The notebooks are edited in place and executed in place from the repository root (`jupyter nbconvert --to notebook --execute --inplace <notebook>`, or any
 runner built on nbclient); the run must exit 0. Every computation cell is followed by cells that only draw or print its numbers, so a figure is restyled and rerun in
 seconds. Plans are cached in `cache/` (git-ignored) by `v0/cacheUtils.py`, keyed by their arguments and by the code of `v0/`'s physics modules without docstrings
-and comments: changing a planner recomputes, editing a docstring does not. Delete `cache/` to start afresh. Committed notebooks are stripped of their outputs (nbstripout), except `ctaComparison.ipynb` and `tspAddendum.ipynb`, which keep
-them so that GitHub shows their figures and tables (`.gitattributes`; a clone that ran `nbstripout --install` needs the same two lines in `.git/info/attributes`);
+and comments: changing a planner recomputes, editing a docstring does not. Delete `cache/` to start afresh. Committed notebooks are stripped of their outputs (nbstripout), except `ctaComparison.ipynb`, `tspAddendum.ipynb` and `schedulingTime.ipynb`, which keep
+them so that GitHub shows their figures and tables (`.gitattributes`; a clone that ran `nbstripout --install` needs the same three lines in `.git/info/attributes`);
 `python tools/exportFigures.py` copies the README figures from executed notebooks to `docs/figures/`.
 
 ## Comparison scripts
@@ -83,6 +84,8 @@ them so that GitHub shows their figures and tables (`.gitattributes`; a clone th
 | [tools/runAddendum.py](../tools/runAddendum.py) | main | finds the addendum's nights, calls `runTilepySmallFov.py`, and runs tileX's genetic algorithm in parallel, into `cache/` |
 | [tools/timeTilepyAddendum.py](../tools/timeTilepyAddendum.py) | `.venv` | times tilepy for the addendum cases from the map file to the plan, for the first pointing and for the tiles used |
 | [tools/timeSlewAwareAddendum.py](../tools/timeSlewAwareAddendum.py) | main | times the v0 slew-aware plan from the map file, stage by stage, on its own grids and on tilepy's |
+| [tools/tilepyWithoutRepeats.py](../tools/tilepyWithoutRepeats.py) | `.venv` | a module, not run directly: replaces two of tilepy's functions while it is active, to skip the work repeated at every slot |
+| [tools/profileTilepy.py](../tools/profileTilepy.py) | `.venv` | times tilepy stage by stage, with and without the repeated work, and compares the pointings on every benchmark case (about 20 min), into `output/profiling/` |
 
 tileX (v0.1.0) is cloned once into `references/tileX` (not versioned): `git clone https://github.com/mseglar/tileX references/tileX`.
 
@@ -114,6 +117,7 @@ dashed for this project's methods, dotted for naive references, dash-dotted for 
 | Method | Colour | Line style |
 |---|---|---|
 | tilepy greedy order | tab:blue | solid |
+| tilepy without repeated work | tab:blue | dashed |
 | tilepy ranking (`Ranking_Space`) | tab:cyan | solid |
 | TSP (shortest open path) | tab:orange | dashed |
 | v0 slew-aware plan | tab:red | dashed |
@@ -129,5 +133,8 @@ dashed for this project's methods, dotted for naive references, dash-dotted for 
 |---|---|
 | probability density (per deg²) | viridis |
 | 90% credible area of a map (deg², log scale) | cividis |
+
+The stages of a schedule in the timing bars use the Set2 palette: reading `#66c2a5`, regridding `#a6d854`, altitudes `#fc8d62`, disc sums `#8da0cb`, selection and
+ordering `#e78ac3`, region and dark time `#b3b3b3`.
 
 Tours and start markers drawn on the probability map use `#0000ff` and `#4c1800`, two colours chosen to differ from every colour of viridis, also for readers with colour-vision deficiencies.

@@ -146,6 +146,23 @@ def test_scorePlanCountsUnionInsideBudgetAboveCut():
     assert blocked["coverage"] == 0.0 and blocked["belowCut"] == 1
 
 
+def test_altitudesByRotationMatchAstropy():
+    """The altitude from one rotation per moment is within 0.4 arcmin of astropy's over the whole sky, on two dates half a year apart, and the zenith is at 90 deg."""
+    import datetime
+    import astropy.coordinates as co
+    import astropy.units as u
+    import timingUtils
+    from addendumUtils import laPalma
+    ra, dec = hp.pix2ang(16, np.arange(hp.nside2npix(16)), lonlat=True)
+    vectors = hp.ang2vec(ra, dec, lonlat=True)
+    for month in (3, 9):
+        moment = datetime.datetime(2026, month, 19, 23, 0, tzinfo=datetime.timezone.utc)
+        exact = co.SkyCoord(ra * u.deg, dec * u.deg).transform_to(co.AltAz(obstime=moment, location=laPalma)).alt.deg
+        assert np.abs(timingUtils.altitudesByRotation(vectors, moment, laPalma) - exact).max() < 0.4 / 60.0
+        zenith = timingUtils.zenithDirection(moment, laPalma)
+        assert abs(timingUtils.altitudesByRotation(zenith[None, :], moment, laPalma)[0] - 90.0) < 1e-4
+
+
 if __name__ == "__main__":
     for name, function in list(globals().items()):
         if name.startswith("test_"):

@@ -12,6 +12,7 @@ import matplotlib.pyplot as plt
 # Colour (matplotlib's tab10 qualitative palette) and line style of each method, keyed by the name used in the notebooks.
 methodStyles = {
     "tilepy greedy order": dict(color="tab:blue", linestyle="-"),
+    "tilepy without repeated work": dict(color="tab:blue", linestyle="--"),     # tilepy's plan and colour, with this project's changes (dashed)
     "tilepy ranking": dict(color="tab:cyan", linestyle="-"),
     "TSP": dict(color="tab:orange", linestyle="--"),
     "v0 slew-aware": dict(color="tab:red", linestyle="--"),
@@ -30,6 +31,9 @@ methodAliases = {"greedy order (tilepy)": "tilepy greedy order", "snake raster":
 
 # Colormap of each quantity drawn as an image or as colour-coded points.
 quantityColormaps = {"probability density": "viridis", "90% area": "cividis"}
+
+# Colour of each stage of a schedule in the stacked bars of the timing figures (matplotlib's Set2 palette, lighter than the method colours above).
+stageColors = {"read": "#66c2a5", "regrid": "#a6d854", "altitudes": "#fc8d62", "discSums": "#8da0cb", "search": "#e78ac3", "other": "#b3b3b3"}
 
 # Lines and markers drawn on the probability map: two colours chosen to differ from every colour of viridis, including for readers with colour-vision
 # deficiencies (margins of 3.8 and 3.2 just-noticeable differences for the worst reader, from a perceptual colour-difference search).

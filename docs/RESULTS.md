@@ -67,6 +67,30 @@ than tilepy for the plan but slower for the first pointing. Most of its time is 
 regridding the map take about 0.6 s, and the altitude cut over every pixel with astropy 0.65 s (2.8 s on nside 512), while selection and ordering take 0.1 to
 0.3 s. tileX has a first pointing only when its run ends.
 
+## Computing time of tilepy
+
+These results come from [v0/schedulingTime.ipynb](../v0/schedulingTime.ipynb). On the three maps of the slew-limited telescope, tilepy 3.2.0 takes 36 to 45 s
+from the map file to the last of its 46 to 49 pointings (one core, median of three runs). Altitudes take 71% to 81% of it: at every slot `ZenithAngleCut`
+converts the 786,432 pixels of the whole sky with astropy, to decide whether the probability above 20 deg reaches `minProbcut`. Summing the probability in
+every candidate disc again at each slot takes another 13% to 25%.
+
+`tools/tilepyWithoutRepeats.py` runs tilepy with these two steps replaced by versions that reuse what has not changed. The answer of the altitude test is taken
+from the candidates alone when they suffice, and a disc is summed again only when a new tile can overlap it.
+
+| Map (90% area) | tilepy | tilepy without repeated work | v0 slew-aware, own grids | v0 slew-aware, tilepy's grids |
+|---|---|---|---|---|
+| S191216ap (300 deg²) | 35.7 s | 2.4 s | 1.8 s | 6.5 s |
+| S240422ed (403 deg²) | 40.4 s | 2.4 s | 2.0 s | 6.6 s |
+| S200115j (908 deg²) | 44.6 s | 2.8 s | 1.6 s | 4.0 s |
+
+The pointings are the same in the three cases and in all 106 cases of the CTAO benchmark (80 with tiles). The time advantage of the slew-aware plan over tilepy therefore comes
+from this repeated work, not from its choice of tiles. With the LST configuration on one night, the variant is 4 to 10 times faster when tilepy goes through
+24 to 28 slots, and about 2 times faster when the first four slots are used. For well-localised events, whose public maps come at nside 1024 or 2048, reading
+and regridding the map take 9 to 21 s and dominate in both.
+
+The altitude of a pixel can be computed from one rotation per moment, which includes precession, nutation and the rotation of the Earth. It agrees with astropy
+to 0.35 arcmin and takes 0.05 s for the whole sky at nside 256, against 0.5 s. Leaving out precession gives errors of 17 to 23 arcmin in 2026.
+
 ## Tile reordering in tilepy
 
 This section is based on the code of tilepy 3.2.0, its releases and the two tilepy papers ([arXiv 2508.07824](https://arxiv.org/abs/2508.07824),

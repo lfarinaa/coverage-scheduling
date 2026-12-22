@@ -28,7 +28,7 @@ probability per second of exposure and slew.
 | CTAO Large-Sized Telescope (LST), tilepy's configuration, 10 public alert maps at 13 start times (80 cases with tiles) | tiles chosen jointly on tilepy's slots: median +0.5%, mean +1.6%. Slots and tiles chosen jointly: more than +10% in 15 cases, up to +118%, and +5.4% summed over all cases |
 | tilepy's first pointing issued at once (1.8 s), the rest chosen jointly | mean +6.2% |
 | Slew-limited telescope (0.5 deg tiles, 60 s, finite acceleration), 3 public maps, 1 h | slew-aware plan: 7.5% to 13% more than tilepy, with slewing cut from 18% to 22% of the hour to 9% and 54 pointings instead of 46 to 49. Reordering tilepy's tiles also cuts the slewing but adds no coverage |
-| Time from the map file to the plan, same case, one core | slew-aware plan in about 2 s against 37 to 43 s for tilepy; first pointing in about 1.5 s against 2.5 to 2.9 s |
+| Time from the map file to the plan, same case, one core | slew-aware plan in about 2 s against 37 to 43 s for tilepy; first pointing in about 1.5 s against 2.5 to 2.9 s. Most of tilepy's time is work repeated at every slot: without it, tilepy gives the same pointings in 2.4 to 2.8 s |
 | Same case, tileX genetic algorithm (as released, minutes per run) | 52% to 87% less than tilepy from random plans, 0% to 7% less when started from tilepy's plan |
 
 <p align="center">
@@ -36,7 +36,8 @@ probability per second of exposure and slew.
 </p>
 
 The details and limitations, including the delay of later slots and the use of covered probability as the score, are given in [docs/RESULTS.md](docs/RESULTS.md)
-and in the two executable notebooks, [ctaComparison](v0/ctaComparison.ipynb) and [tspAddendum](v0/tspAddendum.ipynb). Telescope numbers without a source are
+and in three executable notebooks, [ctaComparison](v0/ctaComparison.ipynb), [tspAddendum](v0/tspAddendum.ipynb) and
+[schedulingTime](v0/schedulingTime.ipynb). Telescope numbers without a source are
 marked as placeholders in [PARAMETERS.md](PARAMETERS.md).
 
 ## Usage

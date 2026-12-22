@@ -637,6 +637,46 @@ constant declination one tile side apart, and steps of side / cos δ in right as
 Needs square tiles for a gapless lattice.
 Outputs: centres (unit vectors) in visiting order, time at the end of each exposure (s, slews paid), probability added by each tile.
 
+## `v0/timingUtils.py`
+
+Helpers of the notebook on scheduling time (v0/schedulingTime.ipynb): altitudes from one rotation per moment, and the measured stages of each scheduler.
+
+### `zenithDirection(moment, location)`
+
+Unit vector of the zenith of a site at a moment, in the axes of the International Celestial Reference System (ICRS), which RA and Dec refer to.
+
+It is z = Rᵀ n, where
+- n is the zenith of the site in Earth-fixed axes, (cos φ cos λ, cos φ sin λ, sin φ), with φ the geodetic latitude and λ the longitude;
+- R is the rotation from celestial to Earth-fixed axes at the moment (precession, nutation and the rotation of the Earth), from erfa.c2t06a, the
+  International Astronomical Union routine that astropy uses. Polar motion (below 1 arcsec) is set to zero.
+Inputs: moment (timezone-aware datetime), location (astropy EarthLocation). Output: array of 3 numbers.
+
+### `altitudesByRotation(vectors, moment, location)`
+
+Altitudes in degrees of directions given as ICRS unit vectors (shape (n, 3)): arcsin(v · z), with z the zenith direction (zenithDirection).
+Leaves out aberration and the deflection of light by the Sun, which move a direction by less than 0.4 arcmin.
+
+### `altitudesWithoutPrecession(ra, dec, moment, location)`
+
+Altitudes in degrees from the textbook formula sin h = sin φ sin δ + cos φ cos δ cos(θ + λ - α), with α and δ the catalogue (ICRS) RA and Dec used
+as if they referred to the equator of the moment, θ the mean sidereal time at Greenwich, φ and λ the latitude and longitude. For comparison only.
+
+### `tilepyStages(run)`
+
+Seconds per stage (keys of stageLabels) of one tilepy run saved by tools/profileTilepy.py.
+
+### `tilepyFirstPointingSeconds(run)`
+
+Seconds from the map file to the first pointing of a saved tilepy run in which the first slot is used: everything before the slots, plus one slot.
+
+### `v0Stages(run)`
+
+Seconds per stage (keys of stageLabels) of one v0 slew-aware run saved by tools/timeSlewAwareAddendum.py.
+
+### `loadProfiles(root)`
+
+The saved measurements: (addendum profile, LST timings, LST pointing checks, v0 stage timings), from output/ under the repository root (a Path).
+
 ## `v0/tspUtils.py`
 
 Small travelling-salesman solvers for open paths with a fixed start: the order in which a telescope visits its tiles.
@@ -779,6 +819,79 @@ The PNG images (bytes) of the first code cell of the notebook whose source conta
 
 Write every selected figure that exists in the executed notebooks, and report the ones that do not.
 
+## `tools/profileTilepy.py`
+
+Measures where tilepy's scheduling time goes, and what is left of it without repeated work (read by v0/schedulingTime.ipynb).
+
+Three parts, each written to output/profiling/ (git-ignored):
+- addendum.json: the three addendum cases (tools/runTilepySmallFov.py, one run per tile that fits in the 1 h budget). For tilepy as released and for the
+  variant of tools/tilepyWithoutRepeats.py: the time of each stage and of each slot, and the pointings. Counts of pixels transformed to horizontal
+  coordinates and of discs summed come from a separate run, so that counting does not slow the timed one.
+- lstTimes.json: the same two timings with tilepy's LST configuration on one night of the CTAO benchmark, for every map tiled then.
+- lstPointings.json: the variant on every case of the CTAO benchmark, compared with the pointings tilepy gave there.
+Needs the tilepy environment (.venv) and the outputs of tools/runAddendum.py and tools/runTilepyBenchmark.py. From the repository root:
+    .venv/bin/python tools/profileTilepy.py                       # all three parts, about 20 min
+    .venv/bin/python tools/profileTilepy.py lstTimes lstPointings # only the parts named
+
+### `stageTimers(record)`
+
+While active, the functions PGWinFoV calls are timed: record[stage] receives one wall time in s per call.
+
+### `workCounters(counts)`
+
+While active, counts["coordinates"] and counts["discs"] add up the coordinates transformed by astropy and the discs summed by tilepy or the variant.
+
+### `schedule(obspar, name, outDir, reuse, record=None, counts=None)`
+
+Read the map and run PGWinFoV once, as released (reuse False) or without repeated work (reuse True).
+
+Output: dictionary with the pointings (ra, dec in degrees, probability, time), the total wall time in s from the map file, and, with a record, the time of
+each stage. The time inside PGWinFoV that no stage function accounts for is the regridding of the map plus small bookkeeping ("regrid").
+
+### `samePointings(first, second)`
+
+True when two schedules hold the same tiles, with the same printed probabilities, at the same times.
+
+### `compare(makeParameters, name, outDir, repetitions, count)`
+
+Time tilepy as released and without repeated work on one case (median of the repetitions), with the work counts of one more run when count is True.
+
+### `lstParameters(case, outDir)`
+
+tilepy's LST configuration for one case of the CTAO benchmark.
+
+### `checkLstCase(case)`
+
+Run the variant on one benchmark case and compare with tilepy's saved pointings. Output: (name, number of pointings, same or not, slots tested by rotation and by tilepy).
+
+### `profileAddendum()`
+
+Part addendum.json: time and count the work of both schedulers on the three addendum cases.
+
+### `timeLstNight()`
+
+Part lstTimes.json: time both schedulers on every map of one night of the CTAO benchmark.
+
+### `checkLstPointings()`
+
+Part lstPointings.json: compare the variant with tilepy's saved pointings on every case of the CTAO benchmark.
+
+### `warmUp()`
+
+Make astropy read its Earth-orientation table, and return the wall time in s.
+
+### `benchmarkCases()`
+
+The list of cases of the CTAO benchmark.
+
+### `report(name, comparison)`
+
+Print the two times of a case and whether the pointings agree.
+
+### `main()`
+
+Run the parts named on the command line (default: all) and write their JSON files.
+
 ## `tools/runAddendum.py`
 
 Computes everything the addendum notebook (v0/tspAddendum.ipynb) reads, so that the notebook only loads it.
@@ -862,6 +975,57 @@ Run tilepy for one case and save its tiles, how many fit in the budget, and tile
 ### `main()`
 
 Run every case of the JSON list given on the command line.
+
+## `tools/tilepyWithoutRepeats.py`
+
+A variant of tilepy's 2D scheduler that skips repeated work, to measure how much of tilepy's time is repetition (v0/schedulingTime.ipynb).
+
+tilepy itself still runs (PGWinFoV, its map reading, its region, its slots). While the context manager withoutRepeats() is active, two of the functions it
+calls at every slot are replaced by versions that give the same answer from less work:
+- ZenithAngleCut asks whether the probability above the zenith cut reaches minProbcut. The replacement first adds up only the candidate centres (the 90%
+  region). When they already reach the threshold the answer is yes, because the rest of the sky can only add probability. Otherwise the altitude of every
+  pixel comes from one rotation (timingUtils.altitudesByRotation), which stays within altitudeMargin of astropy's: the probability above the limit plus the
+  margin and above the limit minus the margin enclose tilepy's sum. Only when minProbcut falls between the two does tilepy's own function decide.
+- ComputeProbability2D sums the uncovered probability in the disc around every visible candidate. The replacement keeps each sum and recomputes it only when
+  a newly scheduled disc can overlap it (centres closer than two radii).
+Both use the same altitudes of the candidates, computed once per slot with astropy as in tilepy. Dark time only: grey time, user constraints, occultation and
+plots are not supported and raise an error. Needs the tilepy environment (.venv).
+
+### class `ReusedWork()`
+
+What is kept between the slots of one PGWinFoV call: the candidate centres, their altitudes at the current slot, and the sum in each disc.
+
+Attributes: ra, dec (deg) and vectors (unit vectors) of the candidates; pixels (their index on the reduced grid); gains (uncovered probability in each
+disc, NaN until first needed); covered (True for the high-resolution pixels already observed); discEvaluations (number of discs summed so far);
+wholeSkyTests (number of slots decided from the altitude of every pixel by rotation); tilepyTests (number of slots left to tilepy's own function).
+
+#### `ReusedWork.__init__(self)`
+
+Start with no candidates; they are known when tilepy computes its credible region.
+
+#### `ReusedWork.region(self, probability, percentage, nside, scheme)`
+
+tilepy's GetRegionPixReduced, with the centres it returns (RA, Dec in degrees) kept for the later steps.
+
+#### `ReusedWork.candidateAltitudes(self, time, obspar)`
+
+Altitudes in degrees of the candidate centres at a slot start, from astropy, computed once per slot.
+
+#### `ReusedWork.zenithAngleCut(self, probability, isNested, time, obspar)`
+
+Replacement of ZenithAngleCut: (whether the slot is usable, probability per pixel used for the decision). See the module docstring.
+
+#### `ReusedWork.discSum(self, candidate, highResolution, obspar, isNested)`
+
+Uncovered probability inside the disc of one candidate, summed over the pixels in the order tilepy uses, so the result is the same number.
+
+#### `ReusedWork.computeProbability2D(self, obspar, probability, isNested, highResolution, radecs, time, observedPixels, observedPixelsHighResolution, counter, dirName, occultedPixels=None)`
+
+Replacement of ComputeProbability2D: (probability of the best tile, its centre as a SkyCoord or None, the two lists of observed pixels).
+
+### `withoutRepeats()`
+
+While active, one call of tilepy's PGWinFoV uses the replacements above. Yields the ReusedWork of that call; tilepy is restored on exit.
 
 ## `tools/timeSlewAwareAddendum.py`
 
@@ -953,3 +1117,7 @@ frontLoaded only reassigns the same tiles to the slots, each visible at its new 
 ### `test_scorePlanCountsUnionInsideBudgetAboveCut()`
 
 The common score counts overlapping discs once, ignores pointings that end after the budget, and drops pointings below the altitude cut.
+
+### `test_altitudesByRotationMatchAstropy()`
+
+The altitude from one rotation per moment is within 0.4 arcmin of astropy's over the whole sky, on two dates half a year apart, and the zenith is at 90 deg.
