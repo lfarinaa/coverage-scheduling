@@ -779,6 +779,38 @@ Analyse one case and return its name, wall time in s, and either 'ok' or the err
 
 Analyse all cases found, printing one line per case as it finishes.
 
+## `tools/athenaFeasibility.py`
+
+Feasibility numbers for the Athena plan (docs/ATHENA_PLAN.md): jet afterglow fluxes against Wide Field Imager (WFI) limits, and the value of revisits.
+
+The light curves are those of a jet like the one of GW170817, seen from other angles and distances. Run with the environment that has afterglowpy:
+python tools/athenaFeasibility.py (about 40 s on 5 cores). Writes output/athena/feasibility.json.
+
+### `bandFlux(viewingAngle, distance, log10Density=-2.7, band=(0.5, 2.0))`
+
+Energy flux (erg cm^-2 s^-1) in a band (keV) at daysAfterMerger, for a viewing angle (deg) and a luminosity distance (Mpc).
+
+The spectrum is taken as one power law between the two ends of the band. Galactic absorption is not applied.
+
+### `bandFluxOfCase(case)`
+
+bandFlux for one tuple of arguments, for the process pool.
+
+### `limitingFlux(exposure)`
+
+0.5-2 keV flux limit (erg cm^-2 s^-1) after an exposure (ks): power laws between the published points, photon-limited (1/t) below 7 ks.
+
+### `bestVisits(fluxAtVisits, caseWeights, exposurePerTile, visitCount, mustVary)`
+
+Best fixed visit times for a total exposure per tile (ks) shared equally among visitCount visits.
+
+fluxAtVisits has one row per (angle, density) and one column per visitDays. Returns the fraction of mergers that qualify and the days. A merger
+qualifies when it exceeds the limit in one visit or, with mustVary, when its flux changes by more than the limit between two visits.
+
+### `main()`
+
+Compute the cross-check with GW170817, the flux grid and the comparison of one, two and three visits.
+
 ## `tools/checkCommitTrailers.py`
 
 Checks commit messages against the rules for crediting AI assistance (the standard of the mplhep package and of the Linux kernel, Documentation/process/coding-assistants.rst):

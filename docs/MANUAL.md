@@ -86,6 +86,7 @@ them so that GitHub shows their figures and tables (`.gitattributes`; a clone th
 | [tools/timeSlewAwareAddendum.py](../tools/timeSlewAwareAddendum.py) | main | times the v0 slew-aware plan from the map file, stage by stage, on its own grids and on tilepy's |
 | [tools/tilepyWithoutRepeats.py](../tools/tilepyWithoutRepeats.py) | `.venv` | a module, not run directly: replaces two of tilepy's functions while it is active, to skip the work repeated at every slot |
 | [tools/profileTilepy.py](../tools/profileTilepy.py) | `.venv` | times tilepy stage by stage, with and without the repeated work, and compares the pointings on every benchmark case (about 20 min), into `output/profiling/` |
+| [tools/athenaFeasibility.py](../tools/athenaFeasibility.py) | main, with `afterglowpy` | jet afterglow fluxes against WFI limits and the value of revisits, for [ATHENA_PLAN.md](ATHENA_PLAN.md) (about 30 s), into `output/athena/` |
 
 tileX (v0.1.0) is cloned once into `references/tileX` (not versioned): `git clone https://github.com/mseglar/tileX references/tileX`.
 

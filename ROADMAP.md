@@ -22,6 +22,8 @@
 - [ ] Time-weighted figure of merit for a fading afterglow (`figureOfMerit(timeWeight=...)`), and the minimum-latency order inside it.
 - [ ] Athena: small field of view, space telescope (no night, but Earth and Sun constraints and a slew model), compare with the raster scan
       of the Athena white papers (to find).
+- [ ] Athena with single and repeated visits, following [docs/ATHENA_PLAN.md](docs/ATHENA_PLAN.md): WFI sensitivity from the 2026 response files, jet light curves,
+      a single pass (stage A), then visits spread over months (stage B).
 - [ ] Revisits: a merger that predates the radiation by months to a year, a time-dependent probability map (the localisation grows with
       the source ageing and the instrument sensitivity changes), and a plan over many visits.
 - [ ] Speed: single core well below 1 s for the full plan, measured from the map file. The addendum profile (docs/RESULTS.md) puts 0.6 s in reading and
