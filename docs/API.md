@@ -784,7 +784,7 @@ Analyse all cases found, printing one line per case as it finishes.
 Feasibility numbers for the Athena plan (docs/ATHENA_PLAN.md): jet afterglow fluxes against Wide Field Imager (WFI) limits, and the value of revisits.
 
 The light curves are those of a jet like the one of GW170817, seen from other angles and distances. Run with the environment that has afterglowpy:
-python tools/athenaFeasibility.py (about 40 s on 5 cores). Writes output/athena/feasibility.json.
+python tools/athenaFeasibility.py (about 30 s on 5 cores). Writes output/athena/feasibility.json.
 
 ### `bandFlux(viewingAngle, distance, log10Density=-2.7, band=(0.5, 2.0))`
 
@@ -834,13 +834,13 @@ Command line: check one message file (--message) or every commit of a range (--r
 
 ## `tools/exportFigures.py`
 
-Export the key figures of the executed notebooks to docs/figures, for the README.
+Export the key figures of the executed notebooks to docs/figures, for the README and docs/SUMMARY.md.
 
 Run it from anywhere after executing the notebooks of v0/ (the figures are the notebooks' own outputs):
 
     python tools/exportFigures.py
 
-The committed notebooks have no outputs (nbstripout), so this reads the working copies that were executed. A figure whose notebook has not been
+This reads the working copies of the notebooks. A figure whose notebook has not been
 executed is skipped with a message. Re-export and commit the figures only when the results change in a way worth showing.
 
 ### `cellImages(notebookPath, marker)`

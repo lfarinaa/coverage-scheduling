@@ -35,7 +35,7 @@ probability per second of exposure and slew.
   <img src="docs/figures/ctaGains.png" alt="Joint choice of slots and tiles against tilepy, and the distribution of gains over 80 cases" width="850">
 </p>
 
-The details and limitations, including the delay of later slots and the use of covered probability as the score, are given in [docs/RESULTS.md](docs/RESULTS.md)
+The [summary with figures](docs/SUMMARY.md) goes through the results of every notebook in a few minutes. The details and limitations, including the delay of later slots and the use of covered probability as the score, are given in [docs/RESULTS.md](docs/RESULTS.md)
 and in three executable notebooks, [ctaComparison](v0/ctaComparison.ipynb), [tspAddendum](v0/tspAddendum.ipynb) and
 [schedulingTime](v0/schedulingTime.ipynb). Telescope numbers without a source are
 marked as placeholders in [PARAMETERS.md](PARAMETERS.md).

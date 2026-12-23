@@ -53,7 +53,7 @@ next most probable tile wherever that tile is. The slew-aware plan moves along t
 against tilepy's 46 to 49. Reordering a fixed set of tiles adds no coverage. tilepy's own `Ranking_Space` (with the weights of its Swift configuration) and a
 shortest-path order bring the slewing down to 5 to 6 min, but they observe the same tiles and do not use the time they save.
 
-The genetic algorithm (GA) of tileX (v0.1.0 as released, 20 plans, 30 generations, 10 to 14 min per run on one core) covers 52% to 87% less than tilepy from
+The genetic algorithm (GA) of tileX (v0.1.0 as released, 20 plans, 30 generations, 10 to 12 min per run on one core) covers 52% to 87% less than tilepy from
 random plans, and 0% to 7% less when started from tilepy's plan. Its fitness counts overlapping discs separately and weights them by time, which is a different
 objective from the covered probability.
 

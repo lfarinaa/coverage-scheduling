@@ -69,8 +69,9 @@ Options of the planners:
 The notebooks are edited in place and executed in place from the repository root (`jupyter nbconvert --to notebook --execute --inplace <notebook>`, or any
 runner built on nbclient); the run must exit 0. Every computation cell is followed by cells that only draw or print its numbers, so a figure is restyled and rerun in
 seconds. Plans are cached in `cache/` (git-ignored) by `v0/cacheUtils.py`, keyed by their arguments and by the code of `v0/`'s physics modules without docstrings
-and comments: changing a planner recomputes, editing a docstring does not. Delete `cache/` to start afresh. Committed notebooks are stripped of their outputs (nbstripout), except `ctaComparison.ipynb`, `tspAddendum.ipynb` and `schedulingTime.ipynb`, which keep
-them so that GitHub shows their figures and tables (`.gitattributes`; a clone that ran `nbstripout --install` needs the same three lines in `.git/info/attributes`);
+and comments: changing a planner recomputes, editing a docstring does not. Delete `cache/` to start afresh. The five notebooks of `v0/` are committed
+with their outputs, and any other notebook is stripped of them (nbstripout),
+so that GitHub shows their figures and tables (`.gitattributes`; a clone that ran `nbstripout --install` needs the same `-filter` lines in `.git/info/attributes`);
 `python tools/exportFigures.py` copies the README figures from executed notebooks to `docs/figures/`.
 
 ## Comparison scripts

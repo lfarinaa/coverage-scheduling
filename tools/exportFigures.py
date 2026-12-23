@@ -1,10 +1,10 @@
-"""Export the key figures of the executed notebooks to docs/figures, for the README.
+"""Export the key figures of the executed notebooks to docs/figures, for the README and docs/SUMMARY.md.
 
 Run it from anywhere after executing the notebooks of v0/ (the figures are the notebooks' own outputs):
 
     python tools/exportFigures.py
 
-The committed notebooks have no outputs (nbstripout), so this reads the working copies that were executed. A figure whose notebook has not been
+This reads the working copies of the notebooks. A figure whose notebook has not been
 executed is skipped with a message. Re-export and commit the figures only when the results change in a way worth showing.
 """
 import base64
@@ -21,6 +21,7 @@ figureSelection = (
     ("slewLimitedTracks.png", "v0/tspAddendum.ipynb", "shownMethods = (", 0),
     ("slewAwareVsGreedy.png", "v0/slewAwareTiling.ipynb", "fig, axes = plt.subplots(1, 3, figsize=(14, 3.6))", 0),
     ("gainVsSlewSpeed.png", "v0/slewAwareTiling.ipynb", "axis.set_xscale(\"log\")", 0),
+    ("schedulingTime.png", "v0/schedulingTime.ipynb", "fig, (wholeAxis, zoomAxis)", 0),
     ("athenaCoverage.png", "v0/athenaWfi.ipynb", "fig, axes = plt.subplots(2, 2, figsize=(11, 7)", 0),
 )
 
